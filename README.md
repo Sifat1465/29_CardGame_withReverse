@@ -43,8 +43,8 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/Sifat1465/29_Card_Game_rev.git
-cd 29_Card_Game_rev
+git clone https://github.com/Sifat1465/29_CardGame_withReverse.git
+cd 29_CardGame_withReverse
 
 # Install dependencies
 npm install
