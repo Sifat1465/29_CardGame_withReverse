@@ -81,7 +81,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-sky-400" />
               <span className="text-[10px] font-bold text-sky-400 uppercase tracking-wider">
-                Team 1 (You &amp; P3)
+                Team 1 (You &amp; North)
               </span>
             </div>
             <div className="flex items-baseline gap-1.5 mt-0.5">
@@ -109,7 +109,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-rose-400" />
               <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider">
-                Team 2 (P2 &amp; P4)
+                Team 2 (East &amp; West)
               </span>
             </div>
             <div className="flex items-baseline gap-1.5 mt-0.5">

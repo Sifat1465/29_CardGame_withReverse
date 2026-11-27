@@ -406,13 +406,24 @@ export const TableView: React.FC<TableViewProps> = ({
         </div>
 
         {/* Hand Cards (Face Up for mySeat) */}
-        <div className="flex -space-x-3 sm:-space-x-4 hover:space-x-1 transition-all duration-300 py-1 max-w-full overflow-x-auto justify-center">
+        <div
+          className={`flex ${
+            myHand.length <= 4
+              ? '-space-x-2 sm:space-x-1'
+              : myHand.length <= 6
+              ? '-space-x-4 sm:-space-x-3'
+              : '-space-x-5 sm:-space-x-4 md:-space-x-3'
+          } transition-all duration-200 py-1 px-2 sm:px-4 max-w-full justify-center items-center overflow-visible`}
+        >
           {myHand.map((card) => {
             const playable =
               isMyTurn && isLegalPlay(card, myHand, ledSuit, trumpSuit, false);
 
             return (
-              <div key={card.id} className="transition-transform duration-200">
+              <div
+                key={card.id}
+                className="transition-transform duration-200 hover:-translate-y-3 sm:hover:-translate-y-4"
+              >
                 <CardView
                   card={card}
                   isPlayable={playable}

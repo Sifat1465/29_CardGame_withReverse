@@ -32,8 +32,8 @@ const SUIT_COLORS: Record<Suit, { text: string; bg: string; border: string }> = 
 
 const SIZE_CLASSES = {
   xs: 'w-11 h-16 text-[10px] rounded-md shadow-xs',
-  sm: 'w-13 h-19 text-xs rounded-md shadow-sm',
-  md: 'w-16 h-24 text-xs rounded-lg shadow-md',
+  sm: 'w-13 h-19 text-xs rounded-md shadow-md',
+  md: 'w-13 h-20 sm:w-16 sm:h-24 text-xs rounded-lg shadow-md',
   lg: 'w-18 h-27 sm:w-20 sm:h-29 text-sm rounded-lg shadow-lg',
   xl: 'w-24 h-36 text-base rounded-xl shadow-xl',
 };
@@ -78,40 +78,40 @@ export const CardView: React.FC<CardViewProps> = ({
     if (rank === 'J') {
       return (
         <div className="flex flex-col items-center justify-center font-serif leading-none">
-          <span className="text-lg filter drop-shadow">⚔️</span>
-          <span className="text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">JACK</span>
+          <span className="text-base sm:text-lg filter drop-shadow">⚔️</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">JACK</span>
         </div>
       );
     }
     if (rank === 'Q') {
       return (
         <div className="flex flex-col items-center justify-center font-serif leading-none">
-          <span className="text-lg filter drop-shadow">👑</span>
-          <span className="text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">QUEEN</span>
+          <span className="text-base sm:text-lg filter drop-shadow">👑</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">QUEEN</span>
         </div>
       );
     }
     if (rank === 'K') {
       return (
         <div className="flex flex-col items-center justify-center font-serif leading-none">
-          <span className="text-lg filter drop-shadow">🤴</span>
-          <span className="text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">KING</span>
+          <span className="text-base sm:text-lg filter drop-shadow">🤴</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">KING</span>
         </div>
       );
     }
     if (rank === 'A') {
       return (
         <div className="flex flex-col items-center justify-center leading-none">
-          <span className={`text-2xl ${color.text} filter drop-shadow`}>{symbol}</span>
-          <span className="text-[8px] font-black uppercase tracking-wider text-slate-400 mt-0.5">ACE</span>
+          <span className={`text-xl sm:text-2xl ${color.text} filter drop-shadow`}>{symbol}</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-400 mt-0.5">ACE</span>
         </div>
       );
     }
     // Number cards (10, 9, 8, 7)
     return (
       <div className="flex flex-col items-center justify-center leading-none">
-        <span className={`text-xl ${color.text}`}>{symbol}</span>
-        <span className="text-[9px] font-bold text-slate-400 font-mono mt-0.5">{rank}</span>
+        <span className={`text-lg sm:text-xl ${color.text}`}>{symbol}</span>
+        <span className="text-[8px] sm:text-[9px] font-bold text-slate-400 font-mono mt-0.5">{rank}</span>
       </div>
     );
   };
@@ -121,7 +121,7 @@ export const CardView: React.FC<CardViewProps> = ({
       onClick={isClickable ? onClick : undefined}
       className={`
         relative ${SIZE_CLASSES[size]} ${color.bg} border ${color.border}
-        overflow-hidden flex flex-col justify-between p-1 transition-all duration-200 select-none shrink-0
+        overflow-hidden flex flex-col justify-between p-0.5 sm:p-1 transition-all duration-200 select-none shrink-0
         ${isPlayable ? 'cursor-pointer hover:-translate-y-2 hover:shadow-xl ring-2 ring-emerald-400/90' : ''}
         ${!isPlayable && onClick ? 'opacity-65 cursor-not-allowed' : ''}
         ${isSelected ? '-translate-y-2.5 ring-3 ring-amber-400 shadow-2xl' : ''}
@@ -131,33 +131,33 @@ export const CardView: React.FC<CardViewProps> = ({
       style={{ userSelect: 'none' }}
     >
       {/* Top Left corner pip */}
-      <div className={`absolute top-0.5 left-1 flex flex-col items-center leading-none ${color.text}`}>
-        <span className="font-extrabold text-xs font-serif tracking-tighter">{rank}</span>
-        <span className="text-[10px] leading-none">{symbol}</span>
+      <div className={`absolute top-0.5 left-0.5 sm:left-1 flex flex-col items-center leading-none ${color.text}`}>
+        <span className="font-extrabold text-[11px] sm:text-xs font-serif tracking-tighter">{rank}</span>
+        <span className="text-[9px] sm:text-[10px] leading-none">{symbol}</span>
       </div>
 
       {/* Point badge (constant in both modes) */}
       {showPoints && points > 0 && (
-        <div className="absolute top-0.5 right-1 px-1 py-0.2 bg-amber-500 text-slate-950 font-black text-[8px] rounded shadow-xs leading-none">
+        <div className="absolute top-0.5 right-0.5 sm:right-1 px-1 py-0.2 bg-amber-500 text-slate-950 font-black text-[7px] sm:text-[8px] rounded shadow-xs leading-none">
           {points}p
         </div>
       )}
 
       {/* Center artwork */}
-      <div className="flex-1 flex items-center justify-center my-auto py-1">
+      <div className="flex-1 flex items-center justify-center my-auto py-0.5 sm:py-1">
         {renderCenterGraphic()}
       </div>
 
       {/* Bottom Right corner pip (rotated) */}
-      <div className={`absolute bottom-0.5 right-1 flex flex-col items-center leading-none ${color.text} rotate-180`}>
-        <span className="font-extrabold text-xs font-serif tracking-tighter">{rank}</span>
-        <span className="text-[10px] leading-none">{symbol}</span>
+      <div className={`absolute bottom-0.5 right-0.5 sm:right-1 flex flex-col items-center leading-none ${color.text} rotate-180`}>
+        <span className="font-extrabold text-[11px] sm:text-xs font-serif tracking-tighter">{rank}</span>
+        <span className="text-[9px] sm:text-[10px] leading-none">{symbol}</span>
       </div>
 
       {/* Power ranking badge if requested */}
       {showPowerRank && (
         <div
-          className={`absolute bottom-0.5 left-1 px-1 py-0.2 text-[7px] font-bold rounded leading-none ${
+          className={`absolute bottom-0.5 left-0.5 sm:left-1 px-1 py-0.2 text-[6px] sm:text-[7px] font-bold rounded leading-none ${
             activeMode === 'REVERSE' ? 'bg-purple-600 text-white' : 'bg-slate-700 text-white'
           }`}
           title={`Power in ${activeMode} mode: rank ${power + 1}/8`}

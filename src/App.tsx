@@ -954,13 +954,15 @@ export function App() {
             prev.doubling.multiplier
           );
 
+          // ONLY the bidding team (trump taker) gets plus or minus game points!
+          // Defending/Opponent team points do NOT change (0 change).
           const nextMatchScore: MatchScore = {
             team0GamePoints:
               matchScore.team0GamePoints +
-              (prev.biddingTeam === 0 ? roundResult.gamePointsDelta : -roundResult.gamePointsDelta),
+              (prev.biddingTeam === 0 ? roundResult.gamePointsDelta : 0),
             team1GamePoints:
               matchScore.team1GamePoints +
-              (prev.biddingTeam === 1 ? roundResult.gamePointsDelta : -roundResult.gamePointsDelta),
+              (prev.biddingTeam === 1 ? roundResult.gamePointsDelta : 0),
             roundsPlayed: matchScore.roundsPlayed + 1,
           };
 
