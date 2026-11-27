@@ -1399,13 +1399,13 @@ export function App() {
       const cleanCode = code.trim().toUpperCase();
 
       const clientManager = startClientSession(cleanCode, {
-        onConnected: () => {
+        onConnected: (sendAction) => {
           setConnectionStatus('CONNECTED');
           setIsHost(false);
           setIsInRoom(true);
           setRoomCode(cleanCode);
 
-          clientManager.sendAction({
+          sendAction({
             type: 'JOIN_ROOM',
             name: name.trim() || 'Friend',
             requestedSeat: preferredSeat,
@@ -1436,8 +1436,8 @@ export function App() {
           setRoomConfig(null);
           setMySeatId(0);
         },
-        onError: () => {
-          setErrorMessage('Could not connect to room. Please check the Room Code.');
+        onError: (err: any) => {
+          setErrorMessage(err?.message || 'রুম কানেক্ট করা যায়নি। রুম কোডটি সঠিক কিনা পরীক্ষা করুন।');
           setConnectionStatus('ERROR');
         },
       });

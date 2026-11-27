@@ -374,10 +374,13 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                     type="text"
                     maxLength={6}
                     value={inputRoomCode}
-                    onChange={(e) => setInputRoomCode(e.target.value.toUpperCase())}
+                    onChange={(e) => setInputRoomCode(e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase())}
                     placeholder="e.g. 29BD"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-lg font-mono font-black text-amber-400 uppercase tracking-widest focus:border-amber-400 outline-none text-center"
                   />
+                  <p className="text-[11px] text-slate-400 mt-1 text-center">
+                    হোস্টের স্ক্রিনে দেখানো ৪ অক্ষরের কোডটি লিখুন (যেমন: <span className="text-amber-300 font-mono font-bold">K9X2</span>)
+                  </p>
                 </div>
 
                 <div>

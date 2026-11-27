@@ -3,7 +3,7 @@ import { ClientAction, HostMessage, RoomConfig } from '../types/multiplayer';
 import { PlayerId } from '../types/game';
 
 // Peer prefix to avoid colliding with other apps on the public peer server
-export const PEER_ID_PREFIX = 'twenty-nine-game-';
+export const PEER_ID_PREFIX = 'twentynine28-room-';
 
 export function formatRoomPeerId(roomCode: string): string {
   return `${PEER_ID_PREFIX}${roomCode.trim().toLowerCase()}`;
@@ -17,6 +17,21 @@ export function generateRoomCode(): string {
   }
   return code;
 }
+
+// Global high-availability STUN servers across Google, Cloudflare, Mozilla & Twilio
+export const PEER_ICE_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
+    { urls: 'stun:stun4.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.services.mozilla.com:3478' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
+  ],
+  iceCandidatePoolSize: 10,
+};
 
 export interface HostNetworkManager {
   peer: Peer;
@@ -50,6 +65,7 @@ export function startHostSession(
   const hostPeerId = formatRoomPeerId(roomCode);
   const peer = new Peer(hostPeerId, {
     debug: 1,
+    config: PEER_ICE_CONFIG,
   });
 
   const connections = new Map<string, DataConnection>();
@@ -85,7 +101,7 @@ export function startHostSession(
     });
   });
 
-  peer.on('error', (err) => {
+  peer.on('error', (err: any) => {
     console.error('Host peer error:', err);
     callbacks.onError(err);
   });
@@ -93,7 +109,11 @@ export function startHostSession(
   const broadcast = (message: HostMessage) => {
     connections.forEach((conn) => {
       if (conn.open) {
-        conn.send(message);
+        try {
+          conn.send(message);
+        } catch (e) {
+          console.error('Broadcast send error:', e);
+        }
       }
     });
   };
@@ -101,7 +121,11 @@ export function startHostSession(
   const sendTo = (peerId: string, message: HostMessage) => {
     const conn = connections.get(peerId);
     if (conn && conn.open) {
-      conn.send(message);
+      try {
+        conn.send(message);
+      } catch (e) {
+        console.error('SendTo error:', e);
+      }
     }
   };
 
@@ -137,7 +161,7 @@ export function startHostSession(
 export function startClientSession(
   roomCode: string,
   callbacks: {
-    onConnected: () => void;
+    onConnected: (sendAction: (action: ClientAction) => void) => void;
     onHostMessage: (msg: HostMessage) => void;
     onDisconnected: () => void;
     onError: (err: any) => void;
@@ -145,19 +169,48 @@ export function startClientSession(
 ): ClientNetworkManager {
   const peer = new Peer({
     debug: 1,
+    config: PEER_ICE_CONFIG,
   });
 
   let connection: DataConnection | null = null;
+  let isConnected = false;
+  let connectionTimeout: any = null;
   const targetHostId = formatRoomPeerId(roomCode);
 
+  const sendAction = (action: ClientAction) => {
+    if (connection && connection.open) {
+      try {
+        connection.send(action);
+      } catch (e) {
+        console.error('Error sending action to host:', e);
+      }
+    } else {
+      console.warn('Cannot send action, connection not open:', action);
+    }
+  };
+
   peer.on('open', () => {
-    const conn = peer.connect(targetHostId, {
-      reliable: true,
-    });
+    // Note: Do NOT pass { reliable: true } as PeerJS reliable emulation hangs on mobile
+    const conn = peer.connect(targetHostId);
     connection = conn;
 
+    // Timeout if connection does not open within 12 seconds
+    connectionTimeout = setTimeout(() => {
+      if (!isConnected) {
+        console.warn('Connection to host timed out');
+        try {
+          conn.close();
+        } catch {}
+        callbacks.onError(
+          new Error('কানেকশন টাইমআউট হয়েছে! নিশ্চিত করুন হোস্টের রুম খোলা আছে এবং উভয় ফোন একই ওয়াইফাই বা ইন্টারনেটে যুক্ত।')
+        );
+      }
+    }, 12000);
+
     conn.on('open', () => {
-      callbacks.onConnected();
+      isConnected = true;
+      if (connectionTimeout) clearTimeout(connectionTimeout);
+      callbacks.onConnected(sendAction);
     });
 
     conn.on('data', (data) => {
@@ -169,28 +222,31 @@ export function startClientSession(
     });
 
     conn.on('close', () => {
+      if (connectionTimeout) clearTimeout(connectionTimeout);
       callbacks.onDisconnected();
     });
 
     conn.on('error', (err) => {
+      if (connectionTimeout) clearTimeout(connectionTimeout);
+      console.error('Client data connection error:', err);
       callbacks.onError(err);
     });
   });
 
-  peer.on('error', (err) => {
+  peer.on('error', (err: any) => {
+    if (connectionTimeout) clearTimeout(connectionTimeout);
     console.error('Client peer error:', err);
-    callbacks.onError(err);
+    if (err?.type === 'peer-unavailable') {
+      callbacks.onError(
+        new Error(`রুম কোড "${roomCode}" পাওয়া যায়নি! হোস্ট রুম তৈরি করেছে কিনা পরীক্ষা করুন।`)
+      );
+    } else {
+      callbacks.onError(err);
+    }
   });
 
-  const sendAction = (action: ClientAction) => {
-    if (connection && connection.open) {
-      connection.send(action);
-    } else {
-      console.warn('Cannot send action, connection not open:', action);
-    }
-  };
-
   const destroy = () => {
+    if (connectionTimeout) clearTimeout(connectionTimeout);
     if (connection) {
       try {
         connection.close();
