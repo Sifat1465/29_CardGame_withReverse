@@ -53,6 +53,7 @@ import { RulesDrawer } from './components/RulesDrawer';
 import { PitHistoryModal } from './components/PitHistoryModal';
 import { LastPitModal } from './components/LastPitModal';
 import { SeventhCardModal } from './components/SeventhCardModal';
+import { SeventhCardZeroPointsModal } from './components/SeventhCardZeroPointsModal';
 import { MultiplayerModal } from './components/MultiplayerModal';
 import {
   startHostSession,
@@ -611,17 +612,73 @@ export function App() {
             ? `Reverse Mode '2' (${chosenCard.suit}, Inverted 7>8)`
             : `Forward Mode '3' (${chosenCard.suit}, Standard J>9)`;
 
+        const bidderSeat = prev.highestBidder ?? 0;
         const bidderName =
-          roomConfig?.players[prev.highestBidder ?? 0]?.name ||
-          PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
+          roomConfig?.players[bidderSeat]?.name ||
+          PLAYER_CONFIGS[bidderSeat].name;
+
+        const finalHands = prev.pendingFullHands || prev.hands;
+        const bidderFullHand = finalHands[bidderSeat] || [];
+
+        // Identify the other 7 cards (excluding the chosen 7th card)
+        let foundChosen = false;
+        const other7Cards = bidderFullHand.filter((c) => {
+          if (!foundChosen && (c.id === chosenCard.id || (c.suit === chosenCard.suit && c.rank === chosenCard.rank))) {
+            foundChosen = true;
+            return false;
+          }
+          return true;
+        });
+
+        const hasPointCardInOther7 = other7Cards.some((c) => c.points > 0);
+
+        // Rule: If the other 7 cards have NO point cards (sum of points = 0, no J, 9, A, 10)
+        if (!hasPointCardInOther7) {
+          if (isSeatAI(bidderSeat)) {
+            // Bot automatically cancels the round when remaining 7 cards have 0 points
+            setTimeout(() => startNewRound(prev.dealerId), 500);
+            return {
+              ...prev,
+              trumpSuit: chosenCard.suit,
+              gameMode: mode,
+              indicatorCard: chosenCard,
+              seventhCard: chosenCard,
+              hands: finalHands,
+              pendingFullHands: undefined,
+              secondBatchCards: undefined,
+              logs: [
+                ...prev.logs,
+                `${bidderName} set 7th Card Trump (${modeDesc}).`,
+                `⚠️ ${bidderName} has 0 points in the remaining 7 cards and CANCELLED the round (খেলা বাতিল)!`,
+                'Dealing fresh round with no penalty...',
+              ],
+            };
+          }
+
+          // Human bidder: enter SEVENTH_CARD_ZERO_POINTS phase so bidder can choose to play or cancel!
+          return {
+            ...prev,
+            trumpSuit: chosenCard.suit,
+            gameMode: mode,
+            indicatorCard: chosenCard,
+            seventhCard: chosenCard,
+            hands: finalHands,
+            pendingFullHands: undefined,
+            secondBatchCards: undefined,
+            phase: 'SEVENTH_CARD_ZERO_POINTS',
+            logs: [
+              ...prev.logs,
+              `${bidderName} set 7th Card Trump (${modeDesc}). All 8 cards dealt.`,
+              `⚠️ ${bidderName}'s remaining 7 cards have 0 points (No J, 9, A, 10)! Can choose to play or cancel round (খেলা বাতিল).`,
+            ],
+          };
+        }
 
         const newLogs = [
           ...prev.logs,
           `${bidderName} inspected 2nd batch card (${chosenCard.rank} of ${chosenCard.suit}, ${chosenCard.points} pts) and set secret Trump with ${modeDesc}!`,
           'Remaining 4 cards dealt. All 8 cards are now in hand and ready for Doubling.',
         ];
-
-        const finalHands = prev.pendingFullHands || prev.hands;
 
         return {
           ...prev,
@@ -637,8 +694,35 @@ export function App() {
         };
       });
     },
-    [isHost, mySeatId, roomConfig, sounds]
+    [isHost, mySeatId, roomConfig, sounds, isSeatAI, startNewRound]
   );
+
+  // Handle Continue Playing from 7th Card Zero Points
+  const handleContinueFromZeroPoints = useCallback(() => {
+    if (!isHost && clientManagerRef.current) {
+      clientManagerRef.current.sendAction({
+        type: 'CONTINUE_FROM_ZERO_POINTS',
+        playerId: mySeatId,
+      });
+      return;
+    }
+
+    setRound((prev) => {
+      const bidderSeat = prev.highestBidder ?? 0;
+      const bidderName =
+        roomConfig?.players[bidderSeat]?.name ||
+        PLAYER_CONFIGS[bidderSeat].name;
+
+      return {
+        ...prev,
+        phase: 'DOUBLING',
+        logs: [
+          ...prev.logs,
+          `${bidderName} chose to continue playing despite 0 points in remaining 7 cards! Ready for Doubling.`,
+        ],
+      };
+    });
+  }, [isHost, mySeatId, roomConfig]);
 
   // Handle 7th Card Round Cancellation (খেলা বাতিল)
   const handleCancelRoundFromSeventhCard = useCallback(() => {
@@ -1360,6 +1444,8 @@ export function App() {
             handleConfirmSeventhCard(action.chosenCard, action.mode);
           } else if (action.type === 'CANCEL_ROUND_SEVENTH_CARD') {
             handleCancelRoundFromSeventhCard();
+          } else if (action.type === 'CONTINUE_FROM_ZERO_POINTS') {
+            handleContinueFromZeroPoints();
           } else if (action.type === 'DOUBLE_ACTION') {
             handleDoubleAction(action.multiplier);
           } else if (action.type === 'REVEAL_TRUMP') {
@@ -1731,6 +1817,28 @@ export function App() {
         onConfirm={handleConfirmSeventhCard}
         onCancelRound={handleCancelRoundFromSeventhCard}
       />
+
+      {/* 2c. 7th Card Zero Points Remaining Modal */}
+      <SeventhCardZeroPointsModal
+        isOpen={round.phase === 'SEVENTH_CARD_ZERO_POINTS' && round.highestBidder === mySeatId}
+        trumpCard={round.seventhCard}
+        other7Cards={
+          round.hands[round.highestBidder ?? 0]?.filter((c) => {
+            return c.id !== round.seventhCard?.id;
+          }) || []
+        }
+        gameMode={round.gameMode}
+        highestBid={round.finalBid}
+        onContinue={handleContinueFromZeroPoints}
+        onCancelRound={handleCancelRoundFromSeventhCard}
+      />
+
+      {/* Non-bidder notice when trump setter has 0 points in remaining 7 cards */}
+      {round.phase === 'SEVENTH_CARD_ZERO_POINTS' && round.highestBidder !== mySeatId && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 border-2 border-amber-500/60 text-amber-200 px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 text-xs font-bold animate-pulse">
+          <span>⚠️ Trump setter has 0 points in remaining 7 cards and is deciding to play or cancel the round...</span>
+        </div>
+      )}
 
       {/* 3. Double / Redouble Modal */}
       <DoubleModal

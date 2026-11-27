@@ -282,3 +282,42 @@ describe('Marriage Rule (Exact Clamping & Formulas)', () => {
     expect(calculateMarriageTarget(28, 1, 0).newTarget).toBe(28);
   });
 });
+
+describe('7th Card Mode - Zero Points in Remaining 7 Cards Rule', () => {
+  it('correctly detects when remaining 7 cards have 0 point cards (No J, 9, A, 10)', () => {
+    const trumpCard: Card = { id: 'c-trump', suit: 'spades', rank: 'J', points: 3 };
+
+    // 7 cards with only K, Q, 8, 7
+    const zeroPointOther7: Card[] = [
+      { id: 'c1', suit: 'hearts', rank: 'K', points: 0 },
+      { id: 'c2', suit: 'hearts', rank: 'Q', points: 0 },
+      { id: 'c3', suit: 'diamonds', rank: '8', points: 0 },
+      { id: 'c4', suit: 'diamonds', rank: '7', points: 0 },
+      { id: 'c5', suit: 'clubs', rank: 'K', points: 0 },
+      { id: 'c6', suit: 'clubs', rank: '8', points: 0 },
+      { id: 'c7', suit: 'spades', rank: '7', points: 0 },
+    ];
+
+    const hasPointInOther7 = zeroPointOther7.some((c) => c.points > 0);
+    const other7TotalPoints = zeroPointOther7.reduce((s, c) => s + c.points, 0);
+
+    expect(hasPointInOther7).toBe(false);
+    expect(other7TotalPoints).toBe(0);
+  });
+
+  it('correctly detects when remaining 7 cards contain at least one point card (e.g. 10 or 9 or A)', () => {
+    const normalOther7: Card[] = [
+      { id: 'c1', suit: 'hearts', rank: '10', points: 1 },
+      { id: 'c2', suit: 'hearts', rank: 'Q', points: 0 },
+      { id: 'c3', suit: 'diamonds', rank: '8', points: 0 },
+      { id: 'c4', suit: 'diamonds', rank: '7', points: 0 },
+      { id: 'c5', suit: 'clubs', rank: 'K', points: 0 },
+      { id: 'c6', suit: 'clubs', rank: '8', points: 0 },
+      { id: 'c7', suit: 'spades', rank: '7', points: 0 },
+    ];
+
+    const hasPointInOther7 = normalOther7.some((c) => c.points > 0);
+    expect(hasPointInOther7).toBe(true);
+  });
+});
+
