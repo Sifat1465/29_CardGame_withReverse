@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, GameMode, Suit } from '../types/game';
 import { CardView } from './CardView';
 import { SUIT_DISPLAY } from './TrumpSelectionModal';
@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
   Ban,
   ArrowRight,
+  Lock,
 } from 'lucide-react';
 
 interface SeventhCardModalProps {
@@ -32,6 +33,14 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
 }) => {
   const [inspectedCardId, setInspectedCardId] = useState<string | null>(null);
   const [selectedMode, setSelectedMode] = useState<GameMode>('FORWARD');
+
+  // Reset selection when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setInspectedCardId(null);
+      setSelectedMode('FORWARD');
+    }
+  }, [isOpen]);
 
   if (!isOpen || secondBatchCards.length === 0) return null;
 
@@ -77,26 +86,34 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
           </div>
         )}
 
-        {/* 4 Face-down Cards from 2nd batch */}
+        {/* 4 Cards from 2nd batch: Only 1 can be inspected */}
         <div>
           <span className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-2 text-center">
             {inspectedCard
-              ? 'Inspected Card from 2nd Batch:'
-              : '👉 Click any one card below from your 2nd batch to inspect:'}
+              ? 'Selected 7th Card Trump (বাকি ৩টি কার্ড গোপন থাকবে):'
+              : '👉 যেকোনো ১টি কার্ড বেছে নিন — শুধুমাত্র এই ১টি কার্ডই দেখা যাবে:'}
           </span>
 
           <div className="flex justify-center gap-2.5 sm:gap-3 py-2 px-3 bg-slate-950/80 rounded-2xl border border-slate-800">
             {secondBatchCards.map((card, index) => {
               const isSelected = inspectedCardId === card.id;
+              const isLocked = inspectedCardId !== null && !isSelected;
 
               return (
                 <div
                   key={card.id || index}
                   onClick={() => {
-                    setInspectedCardId(card.id);
+                    // Strictly allow picking only when no card has been inspected yet!
+                    if (!inspectedCardId) {
+                      setInspectedCardId(card.id);
+                    }
                   }}
-                  className={`flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    isSelected ? 'scale-105' : 'hover:-translate-y-1'
+                  className={`flex flex-col items-center gap-1 transition-all ${
+                    isSelected
+                      ? 'scale-105 ring-2 ring-amber-400 rounded-xl p-1 bg-amber-500/10'
+                      : isLocked
+                      ? 'opacity-40 cursor-not-allowed pointer-events-none'
+                      : 'hover:-translate-y-1.5 cursor-pointer hover:shadow-lg'
                   }`}
                 >
                   <CardView
@@ -104,15 +121,30 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                     size="md"
                     isFaceDown={!isSelected}
                     isSelected={isSelected}
-                    showPoints={true}
+                    showPoints={isSelected}
                   />
-                  <span className="text-[10px] font-mono text-slate-400">
-                    Card #{index + 5}
-                  </span>
+                  {isSelected ? (
+                    <span className="text-[10px] font-black text-amber-300 flex items-center gap-0.5">
+                      ⭐ 7th Card
+                    </span>
+                  ) : isLocked ? (
+                    <span className="text-[9px] font-mono text-slate-500 flex items-center gap-0.5">
+                      <Lock className="w-2.5 h-2.5" /> Hidden
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-mono text-slate-400">
+                      Card #{index + 5}
+                    </span>
+                  )}
                 </div>
               );
             })}
           </div>
+          {!inspectedCard && (
+            <p className="text-[11px] text-amber-400/90 text-center mt-1.5 font-medium">
+              💡 নিয়ম: ২য় ৪টি কার্ডের মধ্য থেকে যেকোনো ১টি কার্ড দেখেই ট্রাম্প এবং Forward '3' বা Reverse '2' নির্ধারণ করতে হবে।
+            </p>
+          )}
         </div>
 
         {/* Once a card is inspected */}
@@ -191,7 +223,7 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                 <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
                   <span>
-                    <strong>Point Card ({inspectedCard.points}p)!</strong> The game must proceed.
+                    <strong>Point Card ({inspectedCard.points}p)!</strong> ট্রাম্প কনফার্ম করলে সব কার্ড ডিল হবে।
                   </span>
                 </div>
 
@@ -200,7 +232,7 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                   onClick={() => onConfirm(inspectedCard, selectedMode)}
                   className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>Confirm Trump &amp; Start Round</span>
+                  <span>Confirm Trump &amp; Deal All Cards</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -212,8 +244,8 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                   <div className="leading-tight">
                     <strong>Zero-Point Card (0 pts)!</strong>
                     <p className="text-[11px] text-slate-300 mt-0.5">
-                      As the Trump Setter, you have the right to either continue playing or{' '}
-                      <strong className="text-amber-300">cancel the round (খেলা বাতিল)</strong>!
+                      যেহেতু কার্ডটিতে কোনো পয়েন্ট নেই, আপনি চাইলে এই ট্রাম্প নিয়ে খেলতে পারেন অথবা{' '}
+                      <strong className="text-amber-300">খেলা বাতিল (Cancel Round)</strong> করতে পারেন!
                     </p>
                   </div>
                 </div>
@@ -224,7 +256,7 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                     onClick={() => onConfirm(inspectedCard, selectedMode)}
                     className="py-3 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs rounded-xl border border-slate-700 transition cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    <span>Play with this Trump</span>
+                    <span>Play &amp; Deal All Cards</span>
                   </button>
 
                   <button

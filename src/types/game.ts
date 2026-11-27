@@ -116,6 +116,7 @@ export interface RoundState {
   seventhCard: Card | null; // The 7th card dealt to bidder (for 7th Card mode)
   firstHandCards?: Card[]; // The 4 cards dealt to bidder in the 1st batch (for reference during trump setting)
   secondBatchCards?: Card[]; // The 4 cards dealt to bidder in the 2nd batch (for 7th Card selection)
+  pendingFullHands?: Record<PlayerId, Card[]>; // Full 8-card hands waiting to be dealt once 7th card trump is confirmed
   
   trumpRevealed: boolean;
   trumpRevealedBy: PlayerId | null;

@@ -491,14 +491,15 @@ export function App() {
             return {
               ...prev,
               trumpSelectionMode: 'SEVENTH_CARD',
-              hands: fullHands,
+              hands: prev.hands, // Keep 4 cards only! Do NOT deal full hands yet
+              pendingFullHands: fullHands,
               firstHandCards: prev.firstHandCards || prev.hands[bidderSeat],
               secondBatchCards: dealtBatches[bidderSeat],
               phase: 'PICK_SEVENTH_CARD',
               logs: [
                 ...prev.logs,
-                `${bidderName} chose 7th Card Mode. 2nd batch of 4 cards dealt face-down.`,
-                '👉 Click any one card from your 2nd batch to inspect its suit & points and set Trump.',
+                `${bidderName} chose 7th Card Mode. 2nd batch of 4 cards is ready face-down.`,
+                '👉 Click any ONE card from your 2nd batch to inspect its suit & points and set Trump.',
               ],
             };
           } else {
@@ -602,6 +603,8 @@ export function App() {
         return;
       }
 
+      sounds.playCardDeal();
+
       setRound((prev) => {
         const modeDesc =
           mode === 'REVERSE'
@@ -615,8 +618,10 @@ export function App() {
         const newLogs = [
           ...prev.logs,
           `${bidderName} inspected 2nd batch card (${chosenCard.rank} of ${chosenCard.suit}, ${chosenCard.points} pts) and set secret Trump with ${modeDesc}!`,
-          'Hands organized and ready for Doubling.',
+          'Remaining 4 cards dealt. All 8 cards are now in hand and ready for Doubling.',
         ];
+
+        const finalHands = prev.pendingFullHands || prev.hands;
 
         return {
           ...prev,
@@ -624,12 +629,15 @@ export function App() {
           gameMode: mode,
           indicatorCard: chosenCard,
           seventhCard: chosenCard,
+          hands: finalHands,
+          pendingFullHands: undefined,
+          secondBatchCards: undefined,
           phase: 'DOUBLING',
           logs: newLogs,
         };
       });
     },
-    [isHost, mySeatId, roomConfig]
+    [isHost, mySeatId, roomConfig, sounds]
   );
 
   // Handle 7th Card Round Cancellation (খেলা বাতিল)
