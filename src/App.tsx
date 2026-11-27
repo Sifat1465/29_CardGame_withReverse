@@ -1421,7 +1421,7 @@ export function App() {
             setRound(msg.round);
             setMatchScore(msg.matchScore);
             setRoomConfig(msg.roomConfig);
-            if (msg.round.phase !== 'ROUND_END' || Object.values(msg.round.hands).some((h) => h.length > 0)) {
+            if (msg.round.phase !== 'ROUND_OVER' || Object.values(msg.round.hands).some((h) => h.length > 0)) {
               setCurrentScreen('GAME');
               setIsMultiplayerOpen(false);
             }

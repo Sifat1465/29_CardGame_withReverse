@@ -2,6 +2,7 @@ import {
   Card,
   GameMode,
   PlayerId,
+  Rank,
   RoundState,
   Suit,
   TeamId,

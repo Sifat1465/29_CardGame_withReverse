@@ -18,6 +18,7 @@ import {
   History,
   Users,
   Home,
+  Crown,
 } from 'lucide-react';
 
 interface ScoreboardProps {
