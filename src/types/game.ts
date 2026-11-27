@@ -68,7 +68,7 @@ export interface BiddingState {
   highestBid: number;
   highestBidder: PlayerId | null;
   consecutivePasses: number;
-  passedPlayers: Set<PlayerId>;
+  passedPlayers: PlayerId[];
   biddingHistory: { playerId: PlayerId; bid: number | 'PASS' }[];
   minBid: number; // starts at 16
   maxBid: number; // 28

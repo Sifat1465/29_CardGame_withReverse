@@ -188,7 +188,7 @@ export function App() {
         highestBid: 0,
         highestBidder: null,
         consecutivePasses: 0,
-        passedPlayers: new Set<PlayerId>(),
+        passedPlayers: [],
         biddingHistory: [],
         minBid: 16,
         maxBid: 28,
@@ -255,7 +255,7 @@ export function App() {
         highestBid: 0,
         highestBidder: null,
         consecutivePasses: 0,
-        passedPlayers: new Set<PlayerId>(),
+        passedPlayers: [],
         biddingHistory: [],
         minBid: 16,
         maxBid: 28,
@@ -336,7 +336,12 @@ export function App() {
         }
 
         const newHistory = [...prev.bidding.biddingHistory, { playerId, bid: action }];
-        const newPassed = new Set(prev.bidding.passedPlayers);
+        const newPassed =
+          action === 'PASS'
+            ? prev.bidding.passedPlayers.includes(playerId)
+              ? prev.bidding.passedPlayers
+              : [...prev.bidding.passedPlayers, playerId]
+            : prev.bidding.passedPlayers;
         let newHighestBid = prev.bidding.highestBid;
         let newHighestBidder = prev.bidding.highestBidder;
         const newLogs = [...prev.logs];
@@ -344,7 +349,6 @@ export function App() {
         const playerName = PLAYER_CONFIGS[playerId].name;
 
         if (action === 'PASS') {
-          newPassed.add(playerId);
           newLogs.push(`${playerName} passed.`);
         } else {
           newHighestBid = action;
@@ -353,7 +357,7 @@ export function App() {
         }
 
         let nextBidder = ((playerId + 1) % 4) as PlayerId;
-        const passCount = newPassed.size;
+        const passCount = newPassed.length;
 
         if (passCount === 4 && newHighestBid === 0) {
           newHighestBid = 16;
@@ -364,7 +368,7 @@ export function App() {
         }
 
         const biddingEnded =
-          (newPassed.size === 3 && newHighestBid > 0) || (newPassed.size === 4 && newHighestBid > 0);
+          (newPassed.length === 3 && newHighestBid > 0) || (newPassed.length === 4 && newHighestBid > 0);
 
         if (biddingEnded && newHighestBidder !== null) {
           const bidderTeam = getPlayerTeam(newHighestBidder);
@@ -391,7 +395,7 @@ export function App() {
           };
         }
 
-        while (newPassed.has(nextBidder) && newPassed.size < 4) {
+        while (newPassed.includes(nextBidder) && newPassed.length < 4) {
           nextBidder = ((nextBidder + 1) % 4) as PlayerId;
         }
 
@@ -422,8 +426,8 @@ export function App() {
 
     const timer = setTimeout(() => {
       const isForced =
-        round.bidding.passedPlayers.size === 3 &&
-        !round.bidding.passedPlayers.has(currentBidder) &&
+        round.bidding.passedPlayers.length === 3 &&
+        !round.bidding.passedPlayers.includes(currentBidder) &&
         round.bidding.highestBid === 0;
 
       const aiDecision = getAIBid(
@@ -1277,10 +1281,14 @@ export function App() {
               }
 
               if (assignedSeat === null) {
-                conn.send({
-                  type: 'ERROR_MSG',
-                  message: 'Room is full! All 4 seats are occupied.',
-                });
+                try {
+                  conn.send({
+                    type: 'ERROR_MSG',
+                    message: 'Room is full! All 4 seats are occupied.',
+                  });
+                } catch (e) {
+                  console.error('Failed to send ERROR_MSG to client:', e);
+                }
                 return prev;
               }
 
@@ -1299,23 +1307,32 @@ export function App() {
                 players: currentPlayers,
               };
 
-              conn.send({
-                type: 'ROOM_STATE',
-                roomConfig: updatedConfig,
-                assignedSeat,
-              });
+              // Safely sync states to connecting peer without throwing
+              try {
+                conn.send({
+                  type: 'ROOM_STATE',
+                  roomConfig: updatedConfig,
+                  assignedSeat,
+                });
 
-              conn.send({
-                type: 'GAME_SYNC',
-                round,
-                matchScore,
-                roomConfig: updatedConfig,
-              });
+                conn.send({
+                  type: 'GAME_SYNC',
+                  round,
+                  matchScore,
+                  roomConfig: updatedConfig,
+                });
+              } catch (e) {
+                console.error('Failed to send state sync to connecting peer:', e);
+              }
 
-              hostManager.broadcast({
-                type: 'ROOM_STATE',
-                roomConfig: updatedConfig,
-              });
+              try {
+                hostManager.broadcast({
+                  type: 'ROOM_STATE',
+                  roomConfig: updatedConfig,
+                });
+              } catch (e) {
+                console.error('Failed to broadcast room state:', e);
+              }
 
               return updatedConfig;
             });
@@ -1558,8 +1575,8 @@ export function App() {
         highestBidder={round.bidding.highestBidder}
         isHumanTurn={round.bidding.currentBidderIndex === mySeatId}
         isForcedBid={
-          round.bidding.passedPlayers.size === 3 &&
-          !round.bidding.passedPlayers.has(mySeatId) &&
+          round.bidding.passedPlayers.length === 3 &&
+          !round.bidding.passedPlayers.includes(mySeatId) &&
           round.bidding.highestBid === 0
         }
         onBid={handleHumanBid}
