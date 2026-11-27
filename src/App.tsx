@@ -142,6 +142,7 @@ export function App() {
 
   const hostManagerRef = useRef<HostNetworkManager | null>(null);
   const clientManagerRef = useRef<ClientNetworkManager | null>(null);
+  const roomConfigRef = useRef<RoomConfig | null>(null);
 
   // Check if URL contains ?room=CODE
   useEffect(() => {
@@ -1236,6 +1237,7 @@ export function App() {
       const initialConfig: RoomConfig = {
         roomCode: code,
         hostPeerId: '',
+        isMatchStarted: false,
         players: {
           0: {
             id: 'host',
@@ -1250,6 +1252,7 @@ export function App() {
           3: null,
         },
       };
+      roomConfigRef.current = initialConfig;
 
       const hostManager = startHostSession(code, {
         onOpen: (peerId) => {
@@ -1258,6 +1261,7 @@ export function App() {
           setIsHost(true);
           setIsInRoom(true);
           setMySeatId(0);
+          roomConfigRef.current = initialConfig;
           setRoomConfig(initialConfig);
           setConnectionStatus('CONNECTED');
         },
@@ -1266,78 +1270,72 @@ export function App() {
         },
         onClientMessage: (conn, action) => {
           if (action.type === 'JOIN_ROOM') {
-            setRoomConfig((prev) => {
-              if (!prev) return null;
-              const currentPlayers = { ...prev.players };
-              let assignedSeat: PlayerId | null = null;
+            const cur = roomConfigRef.current || initialConfig;
+            const currentPlayers = { ...cur.players };
+            let assignedSeat: PlayerId | null = null;
 
-              if (action.requestedSeat !== undefined && !currentPlayers[action.requestedSeat]) {
-                assignedSeat = action.requestedSeat;
-              } else {
-                for (const s of [1, 2, 3] as PlayerId[]) {
-                  if (!currentPlayers[s]) {
-                    assignedSeat = s;
-                    break;
-                  }
+            if (action.requestedSeat !== undefined && !currentPlayers[action.requestedSeat]) {
+              assignedSeat = action.requestedSeat;
+            } else {
+              for (const s of [1, 2, 3] as PlayerId[]) {
+                if (!currentPlayers[s]) {
+                  assignedSeat = s;
+                  break;
                 }
               }
+            }
 
-              if (assignedSeat === null) {
-                try {
-                  conn.send({
-                    type: 'ERROR_MSG',
-                    message: 'Room is full! All 4 seats are occupied.',
-                  });
-                } catch (e) {
-                  console.error('Failed to send ERROR_MSG to client:', e);
-                }
-                return prev;
-              }
-
-              const newPlayer: NetworkPlayer = {
-                id: conn.peer,
-                seatId: assignedSeat,
-                name: action.name || `Player ${assignedSeat + 1}`,
-                isHost: false,
-                isReady: true,
-                connected: true,
-              };
-
-              currentPlayers[assignedSeat] = newPlayer;
-              const updatedConfig: RoomConfig = {
-                ...prev,
-                players: currentPlayers,
-              };
-
-              // Safely sync states to connecting peer without throwing
+            if (assignedSeat === null) {
               try {
                 conn.send({
-                  type: 'ROOM_STATE',
-                  roomConfig: updatedConfig,
-                  assignedSeat,
-                });
-
-                conn.send({
-                  type: 'GAME_SYNC',
-                  round,
-                  matchScore,
-                  roomConfig: updatedConfig,
+                  type: 'ERROR_MSG',
+                  message: 'Room is full! All 4 seats are occupied.',
                 });
               } catch (e) {
-                console.error('Failed to send state sync to connecting peer:', e);
+                console.error('Failed to send ERROR_MSG to client:', e);
               }
+              return;
+            }
 
-              try {
-                hostManager.broadcast({
-                  type: 'ROOM_STATE',
-                  roomConfig: updatedConfig,
-                });
-              } catch (e) {
-                console.error('Failed to broadcast room state:', e);
-              }
+            const newPlayer: NetworkPlayer = {
+              id: conn.peer,
+              seatId: assignedSeat,
+              name: action.name || `Player ${assignedSeat + 1}`,
+              isHost: false,
+              isReady: true,
+              connected: true,
+            };
 
-              return updatedConfig;
-            });
+            currentPlayers[assignedSeat] = newPlayer;
+            const updatedConfig: RoomConfig = {
+              ...cur,
+              players: currentPlayers,
+            };
+
+            roomConfigRef.current = updatedConfig;
+            setRoomConfig(updatedConfig);
+
+            // Send ROOM_STATE to the connecting peer (they stay in lobby until Host starts match!)
+            try {
+              conn.send({
+                type: 'ROOM_STATE',
+                roomConfig: updatedConfig,
+                assignedSeat,
+              });
+            } catch (e) {
+              console.error('Failed to send ROOM_STATE to connecting peer:', e);
+            }
+
+            // Broadcast ROOM_STATE to all other connected peers so their table updates
+            try {
+              hostManagerRef.current?.broadcast({
+                type: 'ROOM_STATE',
+                roomConfig: updatedConfig,
+              });
+            } catch (e) {
+              console.error('Failed to broadcast room state:', e);
+            }
+
             return;
           }
 
@@ -1367,21 +1365,25 @@ export function App() {
           }
         },
         onClientDisconnected: (conn) => {
-          setRoomConfig((prev) => {
-            if (!prev) return null;
-            const updated = { ...prev.players };
-            for (const [seat, p] of Object.entries(updated)) {
-              if (p && p.id === conn.peer) {
-                updated[Number(seat) as PlayerId] = null;
-              }
+          const cur = roomConfigRef.current;
+          if (!cur) return;
+          const updated = { ...cur.players };
+          for (const [seat, p] of Object.entries(updated)) {
+            if (p && p.id === conn.peer) {
+              updated[Number(seat) as PlayerId] = null;
             }
-            const newConfig = { ...prev, players: updated };
-            hostManager.broadcast({
+          }
+          const newConfig = { ...cur, players: updated };
+          roomConfigRef.current = newConfig;
+          setRoomConfig(newConfig);
+          try {
+            hostManagerRef.current?.broadcast({
               type: 'ROOM_STATE',
               roomConfig: newConfig,
             });
-            return newConfig;
-          });
+          } catch (e) {
+            console.error('Failed to broadcast room state on disconnect:', e);
+          }
         },
         onError: (err) => {
           setErrorMessage(err.message || 'Host connection error');
@@ -1432,15 +1434,24 @@ export function App() {
         },
         onHostMessage: (msg: HostMessage) => {
           if (msg.type === 'ROOM_STATE') {
+            roomConfigRef.current = msg.roomConfig;
             setRoomConfig(msg.roomConfig);
             if (msg.assignedSeat !== undefined) {
               setMySeatId(msg.assignedSeat);
             }
-          } else if (msg.type === 'GAME_SYNC') {
+          } else if (msg.type === 'MATCH_STARTED') {
+            roomConfigRef.current = msg.roomConfig;
+            setRoomConfig(msg.roomConfig);
             setRound(msg.round);
             setMatchScore(msg.matchScore);
+            setCurrentScreen('GAME');
+            setIsMultiplayerOpen(false);
+          } else if (msg.type === 'GAME_SYNC') {
+            roomConfigRef.current = msg.roomConfig;
             setRoomConfig(msg.roomConfig);
-            if (msg.round.phase !== 'ROUND_OVER' || Object.values(msg.round.hands).some((h) => h.length > 0)) {
+            setRound(msg.round);
+            setMatchScore(msg.matchScore);
+            if (msg.roomConfig.isMatchStarted) {
               setCurrentScreen('GAME');
               setIsMultiplayerOpen(false);
             }
@@ -1450,6 +1461,7 @@ export function App() {
           }
         },
         onDisconnected: () => {
+          roomConfigRef.current = null;
           setIsInRoom(false);
           setConnectionStatus('IDLE');
           setRoomConfig(null);
@@ -1476,6 +1488,7 @@ export function App() {
       clientManagerRef.current.destroy();
       clientManagerRef.current = null;
     }
+    roomConfigRef.current = null;
     setIsHost(true);
     setIsInRoom(false);
     setRoomCode(null);
@@ -1484,6 +1497,120 @@ export function App() {
     setConnectionStatus('IDLE');
     setErrorMessage(null);
   }, []);
+
+  // Start 4-Player Multiplayer Match by Host
+  const handleStartMultiplayerMatch = useCallback(() => {
+    if (!isHost) return;
+
+    sounds.playCardDeal();
+    const fullDeck = shuffleDeck(createDeck());
+    const { hands, remainingDeck } = dealFirstBatch(fullDeck, 0); // Host is Dealer 0
+    const firstBidder = 1 as PlayerId;
+
+    setDeckRemaining(remainingDeck);
+    setIsTrickClearing(false);
+    setLastCompletedTrick(null);
+
+    const freshRound: RoundState = {
+      dealerId: 0,
+      currentTurn: firstBidder,
+      hands,
+      firstHandCards: hands[0],
+      trumpSuit: null,
+      gameMode: null,
+      trumpSelectionMode: 'STANDARD',
+      indicatorCard: null,
+      jokerRank: null,
+      seventhCard: null,
+      trumpRevealed: false,
+      trumpRevealedBy: null,
+      trumpRevealedInTrick: null,
+      bidding: {
+        currentBidderIndex: firstBidder,
+        highestBid: 0,
+        highestBidder: null,
+        consecutivePasses: 0,
+        passedPlayers: [],
+        biddingHistory: [],
+        minBid: 16,
+        maxBid: 28,
+      },
+      finalBid: 0,
+      biddingTeam: null,
+      highestBidder: null,
+      effectiveTarget: 0,
+      doubling: {
+        doubledBy: null,
+        redoubledBy: null,
+        multiplier: 1,
+        status: 'PENDING',
+      },
+      marriage: null,
+      tricks: [],
+      currentTrick: {
+        trickNumber: 1,
+        leadPlayerId: firstBidder,
+        cards: [],
+        points: 0,
+      },
+      roundScore: {
+        team0Points: 0,
+        team1Points: 0,
+        team0Pits: 0,
+        team1Pits: 0,
+        lastTrickWinnerTeam: null,
+        lastTrickWinnerPlayer: null,
+        lastTrickPoints: 0,
+      },
+      phase: 'BIDDING',
+      logs: ['Match started by Host! Dealing first 4 cards. Bidding opened by East.'],
+    };
+
+    const cur = roomConfigRef.current || roomConfig;
+    const startedConfig: RoomConfig = {
+      ...(cur || {
+        roomCode: roomCode || '',
+        hostPeerId: '',
+        isMatchStarted: true,
+        players: { 0: null, 1: null, 2: null, 3: null },
+      }),
+      isMatchStarted: true,
+    };
+
+    roomConfigRef.current = startedConfig;
+    setRoomConfig(startedConfig);
+    setRound(freshRound);
+
+    setCurrentScreen('GAME');
+    setIsMultiplayerOpen(false);
+
+    try {
+      hostManagerRef.current?.broadcast({
+        type: 'MATCH_STARTED',
+        round: freshRound,
+        matchScore,
+        roomConfig: startedConfig,
+      });
+    } catch (e) {
+      console.error('Failed to broadcast MATCH_STARTED:', e);
+    }
+  }, [isHost, roomConfig, roomCode, matchScore]);
+
+  // Synchronize live gameplay to all connected clients on every Host state update
+  useEffect(() => {
+    if (isHost && isInRoom && roomConfig?.isMatchStarted && hostManagerRef.current) {
+      try {
+        hostManagerRef.current.broadcast({
+          type: 'GAME_SYNC',
+          round,
+          matchScore,
+          roomConfig,
+        });
+      } catch (e) {
+        console.error('Failed to broadcast GAME_SYNC:', e);
+      }
+    }
+  }, [round, matchScore, isHost, isInRoom, roomConfig]);
 
   if (currentScreen === 'HOME') {
     return (
@@ -1517,13 +1644,7 @@ export function App() {
           onHostRoom={handleHostRoom}
           onJoinRoom={handleJoinRoom}
           onLeaveRoom={handleLeaveRoom}
-          onStartMatch={() => {
-            if (isHost) {
-              startNewRound(0);
-              setCurrentScreen('GAME');
-              setIsMultiplayerOpen(false);
-            }
-          }}
+          onStartMatch={handleStartMultiplayerMatch}
           connectionStatus={connectionStatus}
           errorMessage={errorMessage}
         />
@@ -1695,13 +1816,7 @@ export function App() {
         onHostRoom={handleHostRoom}
         onJoinRoom={handleJoinRoom}
         onLeaveRoom={handleLeaveRoom}
-        onStartMatch={() => {
-          if (isHost) {
-            startNewRound(0);
-            setCurrentScreen('GAME');
-            setIsMultiplayerOpen(false);
-          }
-        }}
+        onStartMatch={handleStartMultiplayerMatch}
         connectionStatus={connectionStatus}
         errorMessage={errorMessage}
       />

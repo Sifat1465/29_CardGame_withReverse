@@ -12,6 +12,7 @@ export interface NetworkPlayer {
 export interface RoomConfig {
   roomCode: string;
   hostPeerId: string;
+  isMatchStarted: boolean;
   players: Record<PlayerId, NetworkPlayer | null>; // null = AI Bot
 }
 
@@ -50,6 +51,12 @@ export type HostMessage =
       type: 'ROOM_STATE';
       roomConfig: RoomConfig;
       assignedSeat?: PlayerId;
+    }
+  | {
+      type: 'MATCH_STARTED';
+      round: RoundState;
+      matchScore: MatchScore;
+      roomConfig: RoomConfig;
     }
   | {
       type: 'GAME_SYNC';
