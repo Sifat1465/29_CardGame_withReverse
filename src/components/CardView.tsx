@@ -1,0 +1,170 @@
+import React from 'react';
+import { Card, GameMode, Rank, Suit } from '../types/game';
+import { getCardPower } from '../logic/rules';
+
+interface CardViewProps {
+  card?: Card;
+  isFaceDown?: boolean;
+  isPlayable?: boolean;
+  isSelected?: boolean;
+  isWinning?: boolean;
+  activeMode?: GameMode;
+  showPoints?: boolean;
+  showPowerRank?: boolean;
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  onClick?: () => void;
+  className?: string;
+}
+
+const SUIT_SYMBOLS: Record<Suit, string> = {
+  spades: '♠',
+  hearts: '♥',
+  diamonds: '♦',
+  clubs: '♣',
+};
+
+const SUIT_COLORS: Record<Suit, { text: string; bg: string; border: string }> = {
+  spades: { text: 'text-slate-950', bg: 'bg-white', border: 'border-slate-300' },
+  clubs: { text: 'text-slate-950', bg: 'bg-white', border: 'border-slate-300' },
+  hearts: { text: 'text-rose-600', bg: 'bg-white', border: 'border-rose-200' },
+  diamonds: { text: 'text-red-500', bg: 'bg-white', border: 'border-red-200' },
+};
+
+const SIZE_CLASSES = {
+  xs: 'w-11 h-16 text-[10px] rounded-md shadow-xs',
+  sm: 'w-13 h-19 text-xs rounded-md shadow-sm',
+  md: 'w-16 h-24 text-xs rounded-lg shadow-md',
+  lg: 'w-18 h-27 sm:w-20 sm:h-29 text-sm rounded-lg shadow-lg',
+  xl: 'w-24 h-36 text-base rounded-xl shadow-xl',
+};
+
+export const CardView: React.FC<CardViewProps> = ({
+  card,
+  isFaceDown = false,
+  isPlayable = false,
+  isSelected = false,
+  isWinning = false,
+  activeMode = 'FORWARD',
+  showPoints = true,
+  showPowerRank = false,
+  size = 'md',
+  onClick,
+  className = '',
+}) => {
+  if (isFaceDown || !card) {
+    return (
+      <div
+        className={`relative ${SIZE_CLASSES[size]} border border-amber-900/60 rounded-lg bg-gradient-to-br from-indigo-950 via-blue-900 to-slate-900 flex items-center justify-center cursor-default shadow-md overflow-hidden shrink-0 ${className}`}
+      >
+        {/* Card back pattern */}
+        <div className="absolute inset-0.5 border border-amber-500/30 rounded-md flex items-center justify-center bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-blue-800/40 via-indigo-900/80 to-slate-950">
+          <div className="text-amber-400/40 font-bold text-center select-none leading-tight">
+            <span className="text-xs">♦</span>
+            <div className="text-[8px] tracking-widest uppercase font-serif font-black">29</div>
+            <span className="text-xs">♣</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const { suit, rank, points } = card;
+  const symbol = SUIT_SYMBOLS[suit];
+  const color = SUIT_COLORS[suit];
+  const power = getCardPower(rank, activeMode);
+  const isClickable = isPlayable && onClick;
+
+  const renderCenterGraphic = () => {
+    if (rank === 'J') {
+      return (
+        <div className="flex flex-col items-center justify-center font-serif leading-none">
+          <span className="text-lg filter drop-shadow">⚔️</span>
+          <span className="text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">JACK</span>
+        </div>
+      );
+    }
+    if (rank === 'Q') {
+      return (
+        <div className="flex flex-col items-center justify-center font-serif leading-none">
+          <span className="text-lg filter drop-shadow">👑</span>
+          <span className="text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">QUEEN</span>
+        </div>
+      );
+    }
+    if (rank === 'K') {
+      return (
+        <div className="flex flex-col items-center justify-center font-serif leading-none">
+          <span className="text-lg filter drop-shadow">🤴</span>
+          <span className="text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">KING</span>
+        </div>
+      );
+    }
+    if (rank === 'A') {
+      return (
+        <div className="flex flex-col items-center justify-center leading-none">
+          <span className={`text-2xl ${color.text} filter drop-shadow`}>{symbol}</span>
+          <span className="text-[8px] font-black uppercase tracking-wider text-slate-400 mt-0.5">ACE</span>
+        </div>
+      );
+    }
+    // Number cards (10, 9, 8, 7)
+    return (
+      <div className="flex flex-col items-center justify-center leading-none">
+        <span className={`text-xl ${color.text}`}>{symbol}</span>
+        <span className="text-[9px] font-bold text-slate-400 font-mono mt-0.5">{rank}</span>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      onClick={isClickable ? onClick : undefined}
+      className={`
+        relative ${SIZE_CLASSES[size]} ${color.bg} border ${color.border}
+        overflow-hidden flex flex-col justify-between p-1 transition-all duration-200 select-none shrink-0
+        ${isPlayable ? 'cursor-pointer hover:-translate-y-2 hover:shadow-xl ring-2 ring-emerald-400/90' : ''}
+        ${!isPlayable && onClick ? 'opacity-65 cursor-not-allowed' : ''}
+        ${isSelected ? '-translate-y-2.5 ring-3 ring-amber-400 shadow-2xl' : ''}
+        ${isWinning ? 'ring-3 ring-yellow-400 animate-pulse' : ''}
+        ${className}
+      `}
+      style={{ userSelect: 'none' }}
+    >
+      {/* Top Left corner pip */}
+      <div className={`absolute top-0.5 left-1 flex flex-col items-center leading-none ${color.text}`}>
+        <span className="font-extrabold text-xs font-serif tracking-tighter">{rank}</span>
+        <span className="text-[10px] leading-none">{symbol}</span>
+      </div>
+
+      {/* Point badge (constant in both modes) */}
+      {showPoints && points > 0 && (
+        <div className="absolute top-0.5 right-1 px-1 py-0.2 bg-amber-500 text-slate-950 font-black text-[8px] rounded shadow-xs leading-none">
+          {points}p
+        </div>
+      )}
+
+      {/* Center artwork */}
+      <div className="flex-1 flex items-center justify-center my-auto py-1">
+        {renderCenterGraphic()}
+      </div>
+
+      {/* Bottom Right corner pip (rotated) */}
+      <div className={`absolute bottom-0.5 right-1 flex flex-col items-center leading-none ${color.text} rotate-180`}>
+        <span className="font-extrabold text-xs font-serif tracking-tighter">{rank}</span>
+        <span className="text-[10px] leading-none">{symbol}</span>
+      </div>
+
+      {/* Power ranking badge if requested */}
+      {showPowerRank && (
+        <div
+          className={`absolute bottom-0.5 left-1 px-1 py-0.2 text-[7px] font-bold rounded leading-none ${
+            activeMode === 'REVERSE' ? 'bg-purple-600 text-white' : 'bg-slate-700 text-white'
+          }`}
+          title={`Power in ${activeMode} mode: rank ${power + 1}/8`}
+        >
+          #{8 - power}
+        </div>
+      )}
+    </div>
+  );
+};

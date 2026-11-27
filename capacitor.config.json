@@ -1,0 +1,8 @@
+{
+  "appId": "com.twentynine.cardgame",
+  "appName": "29 Card Game",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
