@@ -39,6 +39,7 @@ export type ClientAction =
     }
   | { type: 'CANCEL_ROUND_SEVENTH_CARD'; playerId: PlayerId }
   | { type: 'CONTINUE_FROM_ZERO_POINTS'; playerId: PlayerId }
+  | { type: 'CONCEDE_ROUND'; playerId: PlayerId }
   | { type: 'DOUBLE_ACTION'; playerId: PlayerId; multiplier: 1 | 2 | 4 }
   | { type: 'REVEAL_TRUMP'; playerId: PlayerId }
   | { type: 'PLAY_CARD'; playerId: PlayerId; card: Card }

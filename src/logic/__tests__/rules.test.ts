@@ -321,3 +321,26 @@ describe('7th Card Mode - Zero Points in Remaining 7 Cards Rule', () => {
   });
 });
 
+describe('Target Impossibility Rule (Early Concede Option)', () => {
+  it('correctly calculates when target is impossible based on opponent points', () => {
+    // Total deck points: 28
+    const checkImpossible = (opponentPoints: number, target: number) => {
+      const maxPossibleBiddingPoints = 28 - opponentPoints;
+      return maxPossibleBiddingPoints < target;
+    };
+
+    // Target 16: opponent has 12 -> max 16 -> NOT impossible yet
+    expect(checkImpossible(12, 16)).toBe(false);
+    // Target 16: opponent has 13 -> max 15 -> IMPOSSIBLE!
+    expect(checkImpossible(13, 16)).toBe(true);
+
+    // Target 20: opponent has 8 -> max 20 -> NOT impossible yet
+    expect(checkImpossible(8, 20)).toBe(false);
+    // Target 20: opponent has 9 -> max 19 -> IMPOSSIBLE!
+    expect(checkImpossible(9, 20)).toBe(true);
+
+    // Target 24: opponent has 5 -> max 23 -> IMPOSSIBLE!
+    expect(checkImpossible(5, 24)).toBe(true);
+  });
+});
+

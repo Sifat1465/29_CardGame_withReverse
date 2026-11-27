@@ -22,6 +22,7 @@ import {
   History,
   FastForward,
   Users,
+  Flag,
 } from 'lucide-react';
 
 interface TableViewProps {
@@ -38,6 +39,7 @@ interface TableViewProps {
   onOpenLastPit: () => void;
   onSkipTrickDelay: () => void;
   onOpenMultiplayer?: () => void;
+  onOpenConcedeModal?: () => void;
 }
 
 export const TableView: React.FC<TableViewProps> = ({
@@ -54,6 +56,7 @@ export const TableView: React.FC<TableViewProps> = ({
   onOpenLastPit,
   onSkipTrickDelay,
   onOpenMultiplayer,
+  onOpenConcedeModal,
 }) => {
   // Rotate seats around myPlayerId so the current user is ALWAYS at the bottom ("You")
   const bottomPlayer = myPlayerId;
@@ -80,6 +83,19 @@ export const TableView: React.FC<TableViewProps> = ({
     trumpSuit !== null &&
     !round.marriage?.declared &&
     checkMarriageAvailable(myHand, trumpSuit);
+
+  // Mathematical impossibility check after Trump Reveal
+  const opponentPoints =
+    round.biddingTeam !== null
+      ? round.biddingTeam === 0
+        ? round.roundScore.team1Points
+        : round.roundScore.team0Points
+      : 0;
+  const isTargetImpossible =
+    round.trumpRevealed &&
+    round.phase === 'TRICK_PLAY' &&
+    round.biddingTeam !== null &&
+    28 - opponentPoints < round.effectiveTarget;
 
   // Live status of current pit (who is currently winning it)
   const liveStatus = getCurrentTrickStatus(
@@ -347,8 +363,36 @@ export const TableView: React.FC<TableViewProps> = ({
 
       {/* BOTTOM: You (Bottom Player) */}
       <div className="relative z-10 w-full flex flex-col items-center gap-1 mt-auto shrink-0 pb-1">
+        {/* Impossible Target Notice Banner */}
+        {isTargetImpossible && onOpenConcedeModal && (
+          <div className="flex items-center justify-between gap-2 px-3 py-1 rounded-xl bg-rose-950/85 border border-rose-500/60 text-rose-200 text-xs shadow-md animate-in fade-in max-w-sm">
+            <span className="truncate text-[11px]">
+              ⚠️ অপোনেন্ট {opponentPoints}p পেয়েছে, টার্গেট {round.effectiveTarget}p আর সম্ভব নয়!
+            </span>
+            <button
+              type="button"
+              onClick={onOpenConcedeModal}
+              className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-black text-[10px] shrink-0 cursor-pointer shadow"
+            >
+              সমাপ্ত করুন
+            </button>
+          </div>
+        )}
+
         {/* Action Bar (Trump Reveal, Marriage, Sort, Last Pit Review, Multiplayer Room) */}
         <div className="flex items-center gap-2 flex-wrap justify-center">
+          {isTargetImpossible && onOpenConcedeModal && (
+            <button
+              type="button"
+              onClick={onOpenConcedeModal}
+              title="Target is mathematically impossible. End round and give minus points to trump setter team."
+              className="py-1 px-3 rounded-lg bg-gradient-to-r from-rose-600 via-red-600 to-rose-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs shadow-xl border border-rose-400 animate-pulse flex items-center gap-1.5 cursor-pointer transition active:scale-95"
+            >
+              <Flag className="w-3.5 h-3.5" />
+              <span>খেলা শেষ করুন (টার্গেট অসম্ভব)</span>
+            </button>
+          )}
+
           {canMyRevealTrump && (
             <button
               type="button"

@@ -54,6 +54,7 @@ import { PitHistoryModal } from './components/PitHistoryModal';
 import { LastPitModal } from './components/LastPitModal';
 import { SeventhCardModal } from './components/SeventhCardModal';
 import { SeventhCardZeroPointsModal } from './components/SeventhCardZeroPointsModal';
+import { ConcedeModal } from './components/ConcedeModal';
 import { MultiplayerModal } from './components/MultiplayerModal';
 import {
   startHostSession,
@@ -123,6 +124,7 @@ export function App() {
 
   const [isRoundEndOpen, setIsRoundEndOpen] = useState(false);
   const [isGameOverOpen, setIsGameOverOpen] = useState(false);
+  const [isConcedeModalOpen, setIsConcedeModalOpen] = useState(false);
   const [winningTeam, setWinningTeam] = useState<TeamId | null>(null);
   const [isMuted, setIsMuted] = useState(sounds.getIsMuted());
 
@@ -1090,6 +1092,68 @@ export function App() {
           };
         }
 
+        // Check if target is now mathematically impossible after Trump Reveal
+        const opponentPoints =
+          prev.biddingTeam === 0 ? updatedTeam1Points : updatedTeam0Points;
+        const isTargetImpossible =
+          prev.trumpRevealed &&
+          prev.biddingTeam !== null &&
+          28 - opponentPoints < prev.effectiveTarget;
+
+        if (isTargetImpossible && isSeatAI(prev.highestBidder ?? 0)) {
+          // AI Bot as trump setter concedes immediately when target is impossible
+          const biddingTeam = prev.biddingTeam;
+          const multiplier = prev.doubling.multiplier;
+          const delta = -1 * multiplier;
+
+          const nextMatchScore: MatchScore = {
+            team0GamePoints:
+              matchScore.team0GamePoints + (biddingTeam === 0 ? delta : 0),
+            team1GamePoints:
+              matchScore.team1GamePoints + (biddingTeam === 1 ? delta : 0),
+            roundsPlayed: matchScore.roundsPlayed + 1,
+          };
+
+          setMatchScore(nextMatchScore);
+
+          const matchCheck = checkMatchWinner(
+            nextMatchScore.team0GamePoints,
+            nextMatchScore.team1GamePoints
+          );
+
+          if (matchCheck.isGameOver) {
+            setWinningTeam(matchCheck.winningTeam);
+            setIsGameOverOpen(true);
+          } else {
+            setIsRoundEndOpen(true);
+          }
+
+          const bidderName =
+            roomConfig?.players[prev.highestBidder ?? 0]?.name ||
+            PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
+
+          return {
+            ...prev,
+            tricks: newTricks,
+            currentTrick: completedTrick,
+            roundScore: {
+              team0Points: updatedTeam0Points,
+              team1Points: updatedTeam1Points,
+              team0Pits: updatedTeam0Pits,
+              team1Pits: updatedTeam1Pits,
+              lastTrickWinnerTeam: winnerTeam,
+              lastTrickWinnerPlayer: winnerId,
+              lastTrickPoints: evalResult.points,
+            },
+            phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
+            logs: [
+              ...prev.logs,
+              `🏳️ ${bidderName} conceded early! Opponents won ${opponentPoints} pts, making target ${prev.effectiveTarget} impossible.`,
+              `${bidderName}'s team receives ${delta} Game Points.`,
+            ],
+          };
+        }
+
         sounds.playTrickWon();
         return {
           ...prev,
@@ -1113,8 +1177,72 @@ export function App() {
         };
       });
     },
-    [matchScore]
+    [matchScore, roomConfig, isSeatAI]
   );
+
+  // Handle Concede / Early Round Finish when Target is Impossible
+  const handleConcedeRound = useCallback(() => {
+    if (!isHost && clientManagerRef.current) {
+      clientManagerRef.current.sendAction({
+        type: 'CONCEDE_ROUND',
+        playerId: mySeatId,
+      });
+      setIsConcedeModalOpen(false);
+      return;
+    }
+
+    setIsConcedeModalOpen(false);
+
+    setRound((prev) => {
+      if (prev.biddingTeam === null) return prev;
+
+      const biddingTeam = prev.biddingTeam;
+      const multiplier = prev.doubling.multiplier;
+      const delta = -1 * multiplier;
+
+      // ONLY the bidding team (trump taker) gets minus game points!
+      // Opponent team points do NOT change (0 change).
+      const nextMatchScore: MatchScore = {
+        team0GamePoints:
+          matchScore.team0GamePoints + (biddingTeam === 0 ? delta : 0),
+        team1GamePoints:
+          matchScore.team1GamePoints + (biddingTeam === 1 ? delta : 0),
+        roundsPlayed: matchScore.roundsPlayed + 1,
+      };
+
+      setMatchScore(nextMatchScore);
+
+      const matchCheck = checkMatchWinner(
+        nextMatchScore.team0GamePoints,
+        nextMatchScore.team1GamePoints
+      );
+
+      if (matchCheck.isGameOver) {
+        setWinningTeam(matchCheck.winningTeam);
+        setIsGameOverOpen(true);
+      } else {
+        setIsRoundEndOpen(true);
+      }
+
+      sounds.playTrickWon();
+
+      const bidderName =
+        roomConfig?.players[prev.highestBidder ?? 0]?.name ||
+        PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
+
+      const newLogs = [
+        ...prev.logs,
+        `🏳️ Round ended early! Reaching target of ${prev.effectiveTarget} became mathematically impossible.`,
+        `${bidderName}'s team conceded and received ${delta} Game Points.`,
+      ];
+
+      return {
+        ...prev,
+        phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
+        logs: newLogs,
+      };
+    });
+  }, [isHost, mySeatId, matchScore, roomConfig, sounds]);
 
   // Play Card in Trick (Pit) with 1900ms pause for the 4th card!
   const handlePlayCard = useCallback(
@@ -1446,6 +1574,8 @@ export function App() {
             handleCancelRoundFromSeventhCard();
           } else if (action.type === 'CONTINUE_FROM_ZERO_POINTS') {
             handleContinueFromZeroPoints();
+          } else if (action.type === 'CONCEDE_ROUND') {
+            handleConcedeRound();
           } else if (action.type === 'DOUBLE_ACTION') {
             handleDoubleAction(action.multiplier);
           } else if (action.type === 'REVEAL_TRUMP') {
@@ -1779,6 +1909,7 @@ export function App() {
           onOpenLastPit={() => setIsLastPitModalOpen(true)}
           onSkipTrickDelay={handleSkipTrickDelay}
           onOpenMultiplayer={() => setIsMultiplayerOpen(true)}
+          onOpenConcedeModal={() => setIsConcedeModalOpen(true)}
         />
       </main>
 
@@ -1839,6 +1970,14 @@ export function App() {
           <span>⚠️ Trump setter has 0 points in remaining 7 cards and is deciding to play or cancel the round...</span>
         </div>
       )}
+
+      {/* 2d. Concede / End Round Early Modal (Target Impossible) */}
+      <ConcedeModal
+        isOpen={isConcedeModalOpen}
+        round={round}
+        onConfirmConcede={handleConcedeRound}
+        onClose={() => setIsConcedeModalOpen(false)}
+      />
 
       {/* 3. Double / Redouble Modal */}
       <DoubleModal
