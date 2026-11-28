@@ -304,10 +304,10 @@ export const TableView: React.FC<TableViewProps> = ({
         </div>
 
         {/* CENTER TRICK / PIT ARENA */}
-        <div className="relative w-72 h-60 sm:w-96 sm:h-72 md:w-[460px] md:h-[340px] rounded-3xl bg-emerald-950/45 border-2 border-emerald-400/20 backdrop-blur-xs flex items-center justify-center shadow-inner my-auto overflow-hidden">
+        <div className="relative w-80 h-64 sm:w-96 sm:h-76 md:w-[480px] md:h-[360px] rounded-3xl bg-emerald-950/50 border-2 border-emerald-400/25 backdrop-blur-xs flex items-center justify-center shadow-inner my-auto overflow-hidden">
           {/* Bidding Phase: Live Calling Arena & Seating Map */}
           {round.phase === 'BIDDING' ? (
-            <div className="absolute inset-2 flex flex-col items-center justify-between p-2.5 sm:p-3 text-center animate-in fade-in zoom-in-95 duration-200">
+            <div className="absolute inset-2 flex flex-col items-center justify-between p-2 sm:p-2.5 text-center animate-in fade-in zoom-in-95 duration-200">
               {/* Header */}
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-black uppercase tracking-wider">
@@ -317,7 +317,7 @@ export const TableView: React.FC<TableViewProps> = ({
               </div>
 
               {/* Center Call Status */}
-              <div className="my-auto flex flex-col items-center gap-1.5 w-full max-w-xs">
+              <div className="my-auto flex flex-col items-center gap-1 w-full max-w-xs">
                 {round.bidding.highestBid > 0 && round.bidding.highestBidder !== null ? (
                   (() => {
                     const highestBidderRel = getPlayerRelationship(round.bidding.highestBidder, myPlayerId);
@@ -325,7 +325,7 @@ export const TableView: React.FC<TableViewProps> = ({
 
                     return (
                       <div
-                        className={`w-full py-2 px-3 rounded-2xl border shadow-xl flex flex-col items-center gap-0.5 ${
+                        className={`w-full py-1.5 px-3 rounded-2xl border shadow-xl flex flex-col items-center gap-0.5 ${
                           highestBidderRel === 'YOU'
                             ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-emerald-500/20'
                             : highestBidderRel === 'TEAMMATE'
@@ -333,14 +333,14 @@ export const TableView: React.FC<TableViewProps> = ({
                             : 'bg-rose-950/90 border-rose-400 text-rose-200 shadow-rose-500/20'
                         }`}
                       >
-                        <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
+                        <div className="flex items-center gap-1 text-[11px] font-black uppercase tracking-wider">
                           <span>{highestBidderRel === 'OPPONENT' ? '⚠️' : '🏆'}</span>
                           <span>Current High Call</span>
                         </div>
-                        <div className="text-xl sm:text-2xl font-black font-serif text-white">
+                        <div className="text-lg sm:text-xl font-black font-serif text-white">
                           {round.bidding.highestBid} Points
                         </div>
-                        <div className="text-[11px] font-bold flex items-center gap-1">
+                        <div className="text-[10px] font-bold flex items-center gap-1">
                           {highestBidderRel === 'YOU' ? (
                             <span className="text-emerald-300">🤝 You hold the call</span>
                           ) : highestBidderRel === 'TEAMMATE' ? (
@@ -353,10 +353,10 @@ export const TableView: React.FC<TableViewProps> = ({
                     );
                   })()
                 ) : (
-                  <div className="w-full py-2 px-3 rounded-2xl bg-slate-950/80 border border-amber-500/40 text-center shadow-lg">
+                  <div className="w-full py-1.5 px-3 rounded-2xl bg-slate-950/80 border border-amber-500/40 text-center shadow-lg">
                     <span className="text-xs font-bold text-amber-300 block">🎯 Opening Call</span>
-                    <span className="text-lg font-black text-white">Minimum 16 Points</span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">First 4 cards dealt • Choose to Call or Pass</span>
+                    <span className="text-base sm:text-lg font-black text-white">Minimum 16 Points</span>
+                    <span className="text-[9px] text-slate-400 block mt-0.5">First 4 cards dealt • Choose to Call or Pass</span>
                   </div>
                 )}
 
@@ -451,14 +451,6 @@ export const TableView: React.FC<TableViewProps> = ({
             </div>
           ) : (
             <>
-              {/* Center logo */}
-              <div className="absolute flex flex-col items-center justify-center opacity-15 pointer-events-none">
-                <span className="text-3xl font-serif font-black text-amber-300">29</span>
-                <span className="text-[9px] tracking-widest uppercase font-mono text-emerald-200">
-                  PIT {round.currentTrick.trickNumber}/8
-                </span>
-              </div>
-
               {/* Status Banner when all 4 cards played (Trick clearing pause) */}
               {isTrickClearing && liveWinnerInfo ? (
                 <div className="absolute -bottom-4.5 z-30 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-xs shadow-xl flex items-center gap-2 animate-bounce border border-yellow-200">
@@ -489,18 +481,18 @@ export const TableView: React.FC<TableViewProps> = ({
                 </div>
               ) : null}
 
-              {/* Cards on table for current pit (Rotated relative to bottomPlayer) */}
+              {/* Cards on table for current pit (Rotated relative to bottomPlayer - PROMINENT & LARGE) */}
               {/* Top Card (Played by Top Player) */}
               {trickCardsByPlayer.has(topPlayer) && (
-                <div className="absolute top-8 sm:top-7 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
+                <div className="absolute top-2 sm:top-3 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center z-10">
                   <CardView
                     card={trickCardsByPlayer.get(topPlayer)!}
-                    size="md"
+                    size="lg"
                     activeMode={effectiveMode}
                     showPowerRank={trumpRevealed}
                     isWinning={liveStatus.winningPlayerId === topPlayer}
                   />
-                  <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
+                  <span className="text-center text-[10px] sm:text-xs text-white font-bold leading-none mt-1 px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow">
                     {getPlayerDisplayName(topPlayer, playerName, roomConfig?.players)}
                   </span>
                 </div>
@@ -508,13 +500,13 @@ export const TableView: React.FC<TableViewProps> = ({
 
               {/* Bottom Card (Played by You - Bottom Player) */}
               {trickCardsByPlayer.has(bottomPlayer) && (
-                <div className="absolute bottom-2 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
-                  <span className="text-center text-[9px] text-slate-300 font-bold leading-none mb-0.5">
+                <div className="absolute bottom-2 sm:bottom-3 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center z-10">
+                  <span className="text-center text-[10px] sm:text-xs text-white font-bold leading-none mb-1 px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow">
                     {getPlayerDisplayName(bottomPlayer, playerName, roomConfig?.players)}
                   </span>
                   <CardView
                     card={trickCardsByPlayer.get(bottomPlayer)!}
-                    size="md"
+                    size="lg"
                     activeMode={effectiveMode}
                     showPowerRank={trumpRevealed}
                     isWinning={liveStatus.winningPlayerId === bottomPlayer}
@@ -524,15 +516,15 @@ export const TableView: React.FC<TableViewProps> = ({
 
               {/* Left Card (Played by Left Player) */}
               {trickCardsByPlayer.has(leftPlayer) && (
-                <div className="absolute left-3 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
+                <div className="absolute left-2 sm:left-4 md:left-6 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center z-10">
                   <CardView
                     card={trickCardsByPlayer.get(leftPlayer)!}
-                    size="md"
+                    size="lg"
                     activeMode={effectiveMode}
                     showPowerRank={trumpRevealed}
                     isWinning={liveStatus.winningPlayerId === leftPlayer}
                   />
-                  <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
+                  <span className="text-center text-[10px] sm:text-xs text-white font-bold leading-none mt-1 px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow">
                     {getPlayerDisplayName(leftPlayer, playerName, roomConfig?.players)}
                   </span>
                 </div>
@@ -540,15 +532,15 @@ export const TableView: React.FC<TableViewProps> = ({
 
               {/* Right Card (Played by Right Player) */}
               {trickCardsByPlayer.has(rightPlayer) && (
-                <div className="absolute right-3 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
+                <div className="absolute right-2 sm:right-4 md:right-6 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center z-10">
                   <CardView
                     card={trickCardsByPlayer.get(rightPlayer)!}
-                    size="md"
+                    size="lg"
                     activeMode={effectiveMode}
                     showPowerRank={trumpRevealed}
                     isWinning={liveStatus.winningPlayerId === rightPlayer}
                   />
-                  <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
+                  <span className="text-center text-[10px] sm:text-xs text-white font-bold leading-none mt-1 px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow">
                     {getPlayerDisplayName(rightPlayer, playerName, roomConfig?.players)}
                   </span>
                 </div>

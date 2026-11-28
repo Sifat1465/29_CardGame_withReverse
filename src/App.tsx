@@ -169,7 +169,9 @@ export function App() {
   const isSeatAI = useCallback(
     (playerId: PlayerId) => {
       if (!isInRoom) return playerId !== 0;
-      return !roomConfig?.players[playerId];
+      const config = roomConfigRef.current || roomConfig;
+      if (!config) return playerId !== 0;
+      return !config.players[playerId];
     },
     [isInRoom, roomConfig]
   );
@@ -852,11 +854,16 @@ export function App() {
 
     if (!isHost && isInRoom) return;
 
-    const botOpponent: PlayerId = round.biddingTeam === 0 ? 1 : 2;
-    if (!isSeatAI(botOpponent)) return; // Wait for human player if opponent is human
+    const opposingTeam = round.biddingTeam === 0 ? 1 : 0;
+    const opposingSeats: PlayerId[] = opposingTeam === 0 ? [0, 2] : [1, 3];
+    const hasHumanOpponent = opposingSeats.some((s) => !isSeatAI(s));
 
-    const timer = setTimeout(() => {
-      if (round.doubling.multiplier === 1) {
+    if (round.doubling.multiplier === 1) {
+      // If there is any human opponent, let them double or skip in DoubleModal! Do NOT auto-pass!
+      if (hasHumanOpponent) return;
+
+      const botOpponent = opposingSeats[0];
+      const timer = setTimeout(() => {
         const wantsDouble = getAIDoubleDecision(
           botOpponent,
           round.hands[botOpponent],
@@ -870,12 +877,21 @@ export function App() {
         } else {
           handleDoubleAction(1);
         }
-      } else if (round.doubling.multiplier === 2) {
-        handleDoubleAction(2);
-      }
-    }, 1000);
+      }, 1000);
 
-    return () => clearTimeout(timer);
+      return () => clearTimeout(timer);
+    } else if (round.doubling.multiplier === 2) {
+      const bidderTeam = round.biddingTeam!;
+      const bidderTeamSeats: PlayerId[] = bidderTeam === 0 ? [0, 2] : [1, 3];
+      const hasHumanBidderTeam = bidderTeamSeats.some((s) => !isSeatAI(s));
+      if (hasHumanBidderTeam) return;
+
+      const timer = setTimeout(() => {
+        handleDoubleAction(2);
+      }, 1000);
+
+      return () => clearTimeout(timer);
+    }
   }, [
     round.phase,
     round.doubling.multiplier,
@@ -1423,7 +1439,8 @@ export function App() {
   // Bot Trick Play Turn Automation (Paced at 1200ms)
   useEffect(() => {
     if (round.phase !== 'TRICK_PLAY' || isTrickClearing) return;
-    if (round.currentTurn === 0) return;
+    if (!isHost && isInRoom) return; // Clients NEVER run bot AI!
+    if (!isSeatAI(round.currentTurn)) return; // Human seat: Host waits for them to click!
 
     if (isProcessingAITurn.current) return;
     isProcessingAITurn.current = true;
@@ -1718,18 +1735,23 @@ export function App() {
             if (msg.assignedSeat !== undefined) {
               setMySeatId(msg.assignedSeat);
             }
-          } else if (msg.type === 'MATCH_STARTED') {
+          } else if (msg.type === 'MATCH_STARTED' || msg.type === 'GAME_SYNC') {
             roomConfigRef.current = msg.roomConfig;
             setRoomConfig(msg.roomConfig);
             setRound(msg.round);
             setMatchScore(msg.matchScore);
-            setCurrentScreen('GAME');
-            setIsMultiplayerOpen(false);
-          } else if (msg.type === 'GAME_SYNC') {
-            roomConfigRef.current = msg.roomConfig;
-            setRoomConfig(msg.roomConfig);
-            setRound(msg.round);
-            setMatchScore(msg.matchScore);
+
+            // Re-verify my seat from roomConfig players
+            const myPeerId = clientManagerRef.current?.peer?.id;
+            if (myPeerId && msg.roomConfig?.players) {
+              for (const [seatStr, player] of Object.entries(msg.roomConfig.players)) {
+                if (player && player.id === myPeerId) {
+                  setMySeatId(Number(seatStr) as PlayerId);
+                  break;
+                }
+              }
+            }
+
             if (msg.roomConfig.isMatchStarted) {
               setCurrentScreen('GAME');
               setIsMultiplayerOpen(false);
@@ -1991,7 +2013,7 @@ export function App() {
       {/* 2. Trump & Mode Selection Modal */}
       <TrumpSelectionModal
         isOpen={round.phase === 'CHOOSE_TRUMP_AND_MODE' && round.highestBidder === mySeatId}
-        hand={round.firstHandCards || round.hands[mySeatId]}
+        hand={round.hands[mySeatId]}
         highestBid={round.finalBid}
         onConfirm={handleSelectTrumpAndMode}
       />
@@ -1999,7 +2021,7 @@ export function App() {
       {/* 2b. 7th Card Inspect & Set Modal */}
       <SeventhCardModal
         isOpen={round.phase === 'PICK_SEVENTH_CARD' && round.highestBidder === mySeatId}
-        firstHandCards={round.firstHandCards || round.hands[mySeatId].slice(0, 4)}
+        firstHandCards={round.hands[mySeatId].slice(0, 4)}
         secondBatchCards={round.secondBatchCards || []}
         highestBid={round.finalBid}
         onConfirm={handleConfirmSeventhCard}
