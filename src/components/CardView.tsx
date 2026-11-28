@@ -14,6 +14,7 @@ interface CardViewProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   onClick?: () => void;
   className?: string;
+  isJokerCard?: boolean;
 }
 
 const SUIT_SYMBOLS: Record<Suit, string> = {
@@ -50,7 +51,31 @@ export const CardView: React.FC<CardViewProps> = ({
   size = 'md',
   onClick,
   className = '',
+  isJokerCard = false,
 }) => {
+  if (isJokerCard) {
+    return (
+      <div
+        className={`relative ${SIZE_CLASSES[size]} rounded-lg bg-gradient-to-br from-purple-950 via-indigo-900 to-slate-950 border-2 border-amber-400/90 flex flex-col justify-between p-1 shadow-xl overflow-hidden shrink-0 select-none ${className}`}
+      >
+        <div className="flex items-center justify-between text-amber-300 font-black leading-none">
+          <span className="text-xs">🃏</span>
+          <span className="text-[7px] font-mono tracking-tighter uppercase text-amber-200/90 font-bold">JOKER</span>
+        </div>
+        <div className="my-auto flex flex-col items-center justify-center leading-none">
+          <span className="text-2xl sm:text-3xl filter drop-shadow">🃏</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-amber-300 font-serif mt-0.5">
+            NO-TRUMP
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-amber-300 font-black leading-none rotate-180">
+          <span className="text-xs">🃏</span>
+          <span className="text-[7px] font-mono tracking-tighter uppercase text-amber-200/90 font-bold">JOKER</span>
+        </div>
+      </div>
+    );
+  }
+
   if (isFaceDown || !card) {
     return (
       <div

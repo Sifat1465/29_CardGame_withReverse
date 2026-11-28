@@ -30,6 +30,7 @@ import {
   getReverseJokerRank,
   PLAYER_CONFIGS,
   getPlayerDisplayName,
+  isLegalPlay,
 } from './logic/rules';
 import {
   evaluateBestSuitAndMode,
@@ -103,7 +104,7 @@ export function App() {
 
   const [revealBannerState, setRevealBannerState] = useState<{
     isOpen: boolean;
-    trumpSuit: Suit;
+    trumpSuit: Suit | null;
     gameMode: GameMode;
     trumpSelectionMode?: TrumpSelectionMode;
     indicatorCard?: Card | null;
@@ -551,6 +552,9 @@ export function App() {
           finalTrumpSuit = selectedSuit;
         } else if (selectionMode === 'REVERSE_MODE') {
           finalTrumpSuit = selectedSuit;
+        } else if (selectionMode === 'JOKER') {
+          finalTrumpSuit = null;
+          jokerRank = null;
         } else if (selectionMode === 'FORWARD_JOKER' && chosenIndicatorCard) {
           finalTrumpSuit = chosenIndicatorCard.suit;
           jokerRank = getForwardJokerRank(chosenIndicatorCard.rank);
@@ -564,6 +568,8 @@ export function App() {
             ? `Standard Trump Forward '3' (${selectedSuit})`
             : selectionMode === 'REVERSE_MODE'
             ? `Reverse Mode '2' (${selectedSuit}, Inverted 7>8)`
+            : selectionMode === 'JOKER'
+            ? `🃏 Joker Mode (No-Trump)`
             : selectionMode === 'FORWARD_JOKER'
             ? `Forward Joker Mode (Indicator: ${chosenIndicatorCard?.rank}${chosenIndicatorCard?.suit}, Supreme Joker: ${jokerRank})`
             : selectionMode === 'REVERSE_JOKER'
@@ -762,9 +768,11 @@ export function App() {
     const timer = setTimeout(() => {
       const bidderHand = round.hands[round.highestBidder!];
       const strategy = evaluateBestSuitAndMode(bidderHand);
-      // Bot chooses mode based on hand
-      const bestCard = bidderHand.find((c) => c.suit === strategy.suit) || bidderHand[0];
-      handleSelectTrumpAndMode('FORWARD_JOKER', strategy.suit, 'FORWARD', bestCard);
+      if (strategy.mode === 'REVERSE') {
+        handleSelectTrumpAndMode('REVERSE_MODE', strategy.suit, 'REVERSE', null);
+      } else {
+        handleSelectTrumpAndMode('FORWARD_STANDARD', strategy.suit, 'FORWARD', null);
+      }
     }, 1100);
 
     return () => clearTimeout(timer);
@@ -877,7 +885,8 @@ export function App() {
       if (prev.trumpSelectionMode === 'SEVENTH_CARD' && prev.seventhCard) {
         effectiveTrump = prev.seventhCard.suit;
       }
-      if (!effectiveTrump) return prev;
+      const isJokerMode = prev.trumpSelectionMode === 'JOKER';
+      if (!effectiveTrump && !isJokerMode) return prev;
 
       sounds.playTrumpReveal(prev.gameMode || 'FORWARD');
 
@@ -896,52 +905,56 @@ export function App() {
         roomConfig?.players[revealerId]?.name || PLAYER_CONFIGS[revealerId].name;
       const newLogs = [
         ...prev.logs,
-        `🔮 Trump revealed by ${revealerName}! Trump is ${effectiveTrump.toUpperCase()}.`,
+        isJokerMode
+          ? `🔮 Trump revealed by ${revealerName}! Mode is 🃏 JOKER (No-Trump). Only led suits can win.`
+          : `🔮 Trump revealed by ${revealerName}! Trump is ${effectiveTrump!.toUpperCase()}.`,
       ];
 
-      if (prev.jokerRank) {
+      if (prev.jokerRank && effectiveTrump) {
         newLogs.push(`👑 Supreme Joker: ${prev.jokerRank} of ${effectiveTrump.toUpperCase()}!`);
       }
 
-      // Check Marriage Rule immediately upon Trump reveal!
+      // Check Marriage Rule immediately upon Trump reveal (only if trumpSuit exists)!
       let newTarget = prev.effectiveTarget;
       let newMarriageState = prev.marriage;
 
-      const marriageCheck = findMarriageHolder(prev.hands, effectiveTrump);
-      if (marriageCheck.available && marriageCheck.playerId !== null) {
-        const declarerId = marriageCheck.playerId;
-        const declarerTeam = marriageCheck.teamId!;
-        const { newTarget: adjTarget, adjustment } = calculateMarriageTarget(
-          prev.effectiveTarget,
-          declarerTeam,
-          prev.biddingTeam!
-        );
+      if (effectiveTrump) {
+        const marriageCheck = findMarriageHolder(prev.hands, effectiveTrump);
+        if (marriageCheck.available && marriageCheck.playerId !== null) {
+          const declarerId = marriageCheck.playerId;
+          const declarerTeam = marriageCheck.teamId!;
+          const { newTarget: adjTarget, adjustment } = calculateMarriageTarget(
+            prev.effectiveTarget,
+            declarerTeam,
+            prev.biddingTeam!
+          );
 
-        newTarget = adjTarget;
-        newMarriageState = {
-          declared: true,
-          declaredBy: declarerId,
-          trumpSuit: effectiveTrump,
-          targetAdjustment: adjustment,
-        };
+          newTarget = adjTarget;
+          newMarriageState = {
+            declared: true,
+            declaredBy: declarerId,
+            trumpSuit: effectiveTrump,
+            targetAdjustment: adjustment,
+          };
 
-        sounds.playMarriage();
+          sounds.playMarriage();
 
-        setMarriageBannerState({
-          isOpen: true,
-          trumpSuit: effectiveTrump,
-          declaredBy: declarerId,
-          declarerTeam,
-          biddingTeam: prev.biddingTeam!,
-          oldTarget: prev.effectiveTarget,
-          newTarget: adjTarget,
-        });
+          setMarriageBannerState({
+            isOpen: true,
+            trumpSuit: effectiveTrump,
+            declaredBy: declarerId,
+            declarerTeam,
+            biddingTeam: prev.biddingTeam!,
+            oldTarget: prev.effectiveTarget,
+            newTarget: adjTarget,
+          });
 
-        const declarerName =
-          roomConfig?.players[declarerId]?.name || PLAYER_CONFIGS[declarerId].name;
-        newLogs.push(
-          `👑 Marriage (Pair) Triggered! ${declarerName} holds King & Queen of Trump! Target adjusted by ${adjustment > 0 ? `+${adjustment}` : adjustment} points (New target: ${adjTarget}).`
-        );
+          const declarerName =
+            roomConfig?.players[declarerId]?.name || PLAYER_CONFIGS[declarerId].name;
+          newLogs.push(
+            `👑 Marriage (Pair) Triggered! ${declarerName} holds King & Queen of Trump! Target adjusted by ${adjustment > 0 ? `+${adjustment}` : adjustment} points (New target: ${adjTarget}).`
+          );
+        }
       }
 
       return {
@@ -1249,6 +1262,20 @@ export function App() {
     (card: Card, revealTrumpFirst: boolean = false) => {
       const playerId = round.currentTurn;
       if (round.phase !== 'TRICK_PLAY' || isTrickClearing) return;
+
+      const hand = round.hands[playerId];
+      const ledSuit =
+        round.currentTrick.cards.length > 0 ? round.currentTrick.cards[0].card.suit : null;
+      const isMandatoryTrump =
+        (round.trumpRevealed || revealTrumpFirst) &&
+        (round.trumpRevealedBy === playerId || revealTrumpFirst) &&
+        round.trumpRevealedInTrick === round.currentTrick.trickNumber &&
+        !round.currentTrick.cards.some((p) => p.playerId === playerId);
+
+      // Validate legality of card play (mandatory trump on reveal turn, led suit follow)
+      if (!isLegalPlay(card, hand, ledSuit, round.trumpSuit, isMandatoryTrump)) {
+        return;
+      }
 
       if (!isHost && clientManagerRef.current) {
         clientManagerRef.current.sendAction({

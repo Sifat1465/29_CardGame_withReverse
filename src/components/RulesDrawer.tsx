@@ -78,32 +78,38 @@ export const RulesDrawer: React.FC<RulesDrawerProps> = ({ isOpen, onClose }) => 
         <div className="flex flex-col gap-3 p-4 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 border-2 border-amber-500/40 shadow-xl">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-              <Crown className="w-4 h-4 text-amber-400" /> 3. Trump / Joker Modes (Chosen by Highest Bidder)
+              <Crown className="w-4 h-4 text-amber-400" /> 3. Trump Modes &amp; Card Hierarchy
             </h3>
           </div>
 
           <div className="flex flex-col gap-2.5 text-xs text-slate-300">
-            {/* Forward Joker */}
+            {/* Forward Mode */}
             <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
               <span className="font-bold text-emerald-300 block mb-0.5">
-                • Forward Joker Mode:
+                • Forward Mode (Standard - Indicator '3'):
               </span>
               <p className="leading-relaxed text-[11px]">
-                The bidder selects a card face-down as the indicator. When revealed, the card{' '}
-                <strong>immediately higher in the game's rank hierarchy</strong> of the same suit
-                becomes the highest power card/Trump for the round (Rank order: J &gt; 9 &gt; A &gt; 10 &gt; K &gt; Q &gt; 8 &gt; 7; e.g., if 9 is revealed, <strong>J is the Forward Joker</strong>).
+                Standard hierarchy: <strong>J &gt; 9 &gt; A &gt; 10 &gt; K &gt; Q &gt; 8 &gt; 7</strong> (Jacks are highest). The selected suit acts as Trump.
               </p>
             </div>
 
-            {/* Reverse Joker */}
-            <div className="p-3 rounded-xl bg-fuchsia-950/40 border border-fuchsia-500/30">
+            {/* Reverse Mode */}
+            <div className="p-3 rounded-xl bg-purple-950/40 border border-fuchsia-500/30">
               <span className="font-bold text-fuchsia-300 block mb-0.5">
-                • Reverse Joker Mode:
+                • Reverse Mode (Inverted - Indicator '2'):
               </span>
               <p className="leading-relaxed text-[11px]">
-                The bidder selects a card face-down as the indicator. When revealed, the card{' '}
-                <strong>immediately lower in rank</strong> of the same suit becomes the highest power
-                card/Trump (e.g., if 9 is revealed, <strong>A is the Reverse Joker</strong>).
+                Completely inverted hierarchy: <strong>7 &gt; 8 &gt; Q &gt; K &gt; 10 &gt; A &gt; 9 &gt; J</strong>. Sevens (7) are highest power, Jacks are lowest! Selected suit acts as Trump. Card points remain constant (J is still 3p).
+              </p>
+            </div>
+
+            {/* Joker Mode */}
+            <div className="p-3 rounded-xl bg-purple-950/50 border border-amber-500/40">
+              <span className="font-bold text-amber-300 block mb-0.5 flex items-center gap-1">
+                <span>🃏</span> Joker Mode (No-Trump):
+              </span>
+              <p className="leading-relaxed text-[11px]">
+                <strong>No suit acts as trump.</strong> Card power follows standard Forward ranking (<strong>J &gt; 9 &gt; A &gt; 10 &gt; K &gt; Q &gt; 8 &gt; 7</strong>), and <strong>only the lead suit of the trick can win</strong>! Cards of other suits cannot win the trick.
               </p>
             </div>
 
@@ -113,22 +119,25 @@ export const RulesDrawer: React.FC<RulesDrawerProps> = ({ isOpen, onClose }) => 
                 • 7th Card Mode:
               </span>
               <p className="leading-relaxed text-[11px]">
-                Instead of choosing from hand, the <strong>7th card dealt to the bidder</strong>{' '}
-                automatically becomes the secret Trump suit/card, which is revealed when a player cannot follow the lead suit and asks to reveal the Trump.
+                The bidder inspects only 1 of their second batch of 4 cards to set Trump (Forward '3' or Reverse '2'). If the other 7 cards have 0 points, the round can be cancelled.
               </p>
             </div>
           </div>
         </div>
 
-        {/* 4. Trump Reveal & Marriage Rule */}
+        {/* 4. Trump Reveal & Mandatory Trump Play Rule */}
         <div className="flex flex-col gap-2 p-4 rounded-2xl bg-slate-950/80 border border-slate-800">
           <h3 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-            <Crown className="w-4 h-4 text-amber-400" /> 4. Trump Reveal &amp; Marriage Rule
+            <Crown className="w-4 h-4 text-amber-400" /> 4. Trump Reveal &amp; Mandatory Play Rule
           </h3>
           <p className="text-xs text-slate-300 leading-relaxed">
-            • <strong>Trump Reveal</strong>: The Trump/Joker remains hidden until a player has no cards of the led suit and requests to reveal the Trump.
+            • <strong>Trump Reveal</strong>: When a player cannot follow the led suit, they may choose to reveal the hidden Trump.
             <br />
-            • <strong>Marriage Rule (King &amp; Queen of Trump Suit)</strong>: Once the Trump is revealed, check who holds both the King (K) and Queen (Q) of the active Trump suit:
+            • <strong>Mandatory Trump on Reveal</strong>: The specific player who reveals the hidden trump <strong>MUST play a trump card on that exact turn</strong> (if they hold at least one trump card in hand).
+            <br />
+            • <strong>Optional on Subsequent Turns</strong>: For all subsequent turns after the reveal (including for the player who revealed it), playing a trump card when void in the lead suit is <strong>optional</strong> (players can play any card they want).
+            <br />
+            • <strong>Marriage Rule (King &amp; Queen of Trump Suit)</strong>: Once Trump is revealed, if held by Bidding Team, target reduces by 4 (floor 16); if held by Opponent Team, target increases by 4 (cap 28). In Joker Mode, Marriage does not apply.
           </p>
           <div className="flex flex-col gap-1.5 pl-3 border-l-2 border-amber-500/50 text-[11px] text-slate-300">
             <div>

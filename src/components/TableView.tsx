@@ -5,6 +5,7 @@ import {
   PLAYER_CONFIGS,
   getPlayerDisplayName,
   isLegalPlay,
+  isMandatoryTrumpTurn,
   checkMarriageAvailable,
   getCurrentTrickStatus,
   getPlayerTeam,
@@ -77,6 +78,17 @@ export const TableView: React.FC<TableViewProps> = ({
   const myHasLedSuit = ledSuit ? myHand.some((c) => c.suit === ledSuit) : true;
   const canMyRevealTrump = isMyTurn && !trumpRevealed && !myHasLedSuit;
 
+  // Mandatory Trump check for bottom player (revealer on exact turn of reveal)
+  const isMandatoryTrump = isMandatoryTrumpTurn(
+    {
+      trumpRevealed,
+      trumpRevealedBy: round.trumpRevealedBy,
+      trumpRevealedInTrick: round.trumpRevealedInTrick,
+      currentTrick: round.currentTrick,
+    },
+    bottomPlayer
+  );
+
   // Can player declare marriage?
   const canMyDeclareMarriage =
     trumpRevealed &&
@@ -123,7 +135,7 @@ export const TableView: React.FC<TableViewProps> = ({
       <div className="absolute inset-4 sm:inset-6 rounded-[26px] sm:rounded-[40px] border border-emerald-500/10 pointer-events-none" />
 
       {/* DEDICATED TRUMP SECTION (Top Right of Table) */}
-      {round.trumpSuit !== null && (
+      {(round.trumpSuit !== null || round.trumpSelectionMode === 'JOKER') && (
         <div className="absolute top-2.5 sm:top-4 right-2.5 sm:right-6 z-20 flex flex-col items-center animate-in fade-in">
           <div className="px-2 py-0.5 rounded-t-lg bg-slate-950/90 border border-b-0 border-amber-500/40 text-[9px] font-black uppercase tracking-wider text-amber-400">
             TRUMP
@@ -146,18 +158,22 @@ export const TableView: React.FC<TableViewProps> = ({
             }
           >
             {round.trumpRevealed ? (
-              <CardView
-                card={
-                  round.indicatorCard || {
-                    id: 'trump-card-display',
-                    suit: round.trumpSuit,
-                    rank: round.jokerRank || 'J',
-                    points: 3,
+              round.trumpSelectionMode === 'JOKER' ? (
+                <CardView isJokerCard={true} size="sm" />
+              ) : (
+                <CardView
+                  card={
+                    round.indicatorCard || {
+                      id: 'trump-card-display',
+                      suit: round.trumpSuit || 'spades',
+                      rank: round.jokerRank || 'J',
+                      points: 3,
+                    }
                   }
-                }
-                size="sm"
-                activeMode={round.gameMode || 'FORWARD'}
-              />
+                  size="sm"
+                  activeMode={round.gameMode || 'FORWARD'}
+                />
+              )
             ) : (
               <div className="relative">
                 <CardView isFaceDown={true} size="sm" />
@@ -169,14 +185,12 @@ export const TableView: React.FC<TableViewProps> = ({
               </div>
             )}
 
-            {/* Mode Badge: 2 for reverse, 3 for forward, Joker (For/Rev) for joker */}
-            {round.trumpRevealed && round.gameMode ? (
+            {/* Mode Badge: 2 for reverse, 3 for forward, 🃏 Joker for joker */}
+            {round.trumpRevealed ? (
               <div className="mt-0.5">
-                {round.jokerRank ||
-                round.trumpSelectionMode === 'FORWARD_JOKER' ||
-                round.trumpSelectionMode === 'REVERSE_JOKER' ? (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50 text-[10px] font-black tracking-tight whitespace-nowrap shadow">
-                    {round.gameMode === 'REVERSE' ? 'Joker (Rev)' : 'Joker (For)'}
+                {round.trumpSelectionMode === 'JOKER' ? (
+                  <span className="px-2 py-0.5 rounded-full bg-purple-500/25 text-purple-200 border border-purple-400/50 text-[10px] font-black tracking-tight whitespace-nowrap shadow flex items-center gap-1">
+                    <span>🃏</span> Joker
                   </span>
                 ) : round.gameMode === 'REVERSE' ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/50 text-xs font-black shadow">
@@ -449,6 +463,13 @@ export const TableView: React.FC<TableViewProps> = ({
           )}
         </div>
 
+        {/* Mandatory Trump Notice */}
+        {isMyTurn && isMandatoryTrump && trumpSuit && myHand.some((c) => c.suit === trumpSuit) && (
+          <div className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-black animate-pulse shadow-md mb-0.5">
+            🎺 ট্রাম্প রিভিল করেছেন: ট্রাম্প কার্ড খেলা বাধ্যতামূলক (Mandatory Trump Play)
+          </div>
+        )}
+
         {/* Hand Cards (Face Up for mySeat) */}
         <div
           className={`flex ${
@@ -461,7 +482,7 @@ export const TableView: React.FC<TableViewProps> = ({
         >
           {myHand.map((card) => {
             const playable =
-              isMyTurn && isLegalPlay(card, myHand, ledSuit, trumpSuit, false);
+              isMyTurn && isLegalPlay(card, myHand, ledSuit, trumpSuit, isMandatoryTrump);
 
             return (
               <div

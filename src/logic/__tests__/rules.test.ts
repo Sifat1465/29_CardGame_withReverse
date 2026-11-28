@@ -12,6 +12,7 @@ import {
   compareCardsInSuit,
   evaluateTrick,
   isLegalPlay,
+  isMandatoryTrumpTurn,
   calculateMarriageTarget,
   calculateRoundGamePoints,
   checkMatchWinner,
@@ -341,6 +342,145 @@ describe('Target Impossibility Rule (Early Concede Option)', () => {
 
     // Target 24: opponent has 5 -> max 23 -> IMPOSSIBLE!
     expect(checkImpossible(5, 24)).toBe(true);
+  });
+});
+
+describe('Joker Mode (No-Trump) - Hierarchy & Led-Suit-Only Rules', () => {
+  it('only the led suit of the trick can win; other suits cannot win even if higher rank', () => {
+    // Player 0 leads Hearts 8 (led suit is Hearts)
+    // Player 1 plays Hearts 10 (rank 10 of Hearts)
+    // Player 2 plays Spades Jack (rank J, points 3, but suit is Spades != Hearts)
+    // Player 3 plays Diamonds Ace (rank A, points 1, but suit is Diamonds != Hearts)
+    const trick: Trick = {
+      trickNumber: 1,
+      leadPlayerId: 0,
+      cards: [
+        { card: { id: 'h-8', suit: 'hearts', rank: '8', points: 0 }, playerId: 0 },
+        { card: { id: 'h-10', suit: 'hearts', rank: '10', points: 1 }, playerId: 1 },
+        { card: { id: 's-j', suit: 'spades', rank: 'J', points: 3 }, playerId: 2 },
+        { card: { id: 'd-a', suit: 'diamonds', rank: 'A', points: 1 }, playerId: 3 },
+      ],
+      points: 5,
+    };
+
+    // In Joker Mode: trumpSuit is null, trumpRevealed is true, mode is FORWARD
+    const result = evaluateTrick(trick, null, true, 'FORWARD', null);
+
+    // Hearts 10 won because only the led suit (Hearts) can win!
+    expect(result.winnerPlayerId).toBe(1);
+    expect(result.points).toBe(5);
+  });
+
+  it('in Joker Mode, highest card of led suit wins according to Forward ranking (J > 9 > A > 10 > K > Q > 8 > 7)', () => {
+    const trick: Trick = {
+      trickNumber: 3,
+      leadPlayerId: 2,
+      cards: [
+        { card: { id: 'c-9', suit: 'clubs', rank: '9', points: 2 }, playerId: 2 },
+        { card: { id: 'c-a', suit: 'clubs', rank: 'A', points: 1 }, playerId: 3 },
+        { card: { id: 'c-j', suit: 'clubs', rank: 'J', points: 3 }, playerId: 0 },
+        { card: { id: 'c-10', suit: 'clubs', rank: '10', points: 1 }, playerId: 1 },
+      ],
+      points: 7,
+    };
+
+    const result = evaluateTrick(trick, null, true, 'FORWARD', null);
+    // Jack of Clubs is highest in Forward ranking (J > 9 > A > 10)
+    expect(result.winnerPlayerId).toBe(0);
+    expect(result.points).toBe(7);
+  });
+});
+
+describe('Mandatory Trump Play on Reveal vs. Optional on Subsequent Turns', () => {
+  const handWithTrump: Card[] = [
+    { id: 's-j', suit: 'spades', rank: 'J', points: 3 }, // Trump
+    { id: 's-9', suit: 'spades', rank: '9', points: 2 }, // Trump
+    { id: 'c-k', suit: 'clubs', rank: 'K', points: 0 }, // Non-trump
+    { id: 'd-8', suit: 'diamonds', rank: '8', points: 0 }, // Non-trump
+  ];
+
+  it('when void in led suit and revealing trump, player MUST play trump if holding one', () => {
+    // Led suit is Hearts. Hand has no Hearts.
+    // isMandatoryTrumpTurn is true!
+    const trumpCard = handWithTrump[0]; // s-j (Trump)
+    const nonTrumpCard = handWithTrump[2]; // c-k (Clubs)
+
+    // Playing trump card is LEGAL
+    expect(isLegalPlay(trumpCard, handWithTrump, 'hearts', 'spades', true)).toBe(true);
+
+    // Playing non-trump card is ILLEGAL on mandatory reveal turn!
+    expect(isLegalPlay(nonTrumpCard, handWithTrump, 'hearts', 'spades', true)).toBe(false);
+  });
+
+  it('if player holds NO trump cards on reveal turn, any card can be legally played', () => {
+    const handWithoutTrump: Card[] = [
+      { id: 'c-k', suit: 'clubs', rank: 'K', points: 0 },
+      { id: 'd-8', suit: 'diamonds', rank: '8', points: 0 },
+    ];
+
+    // Trump is Spades, hand has only Clubs and Diamonds
+    expect(isLegalPlay(handWithoutTrump[0], handWithoutTrump, 'hearts', 'spades', true)).toBe(true);
+    expect(isLegalPlay(handWithoutTrump[1], handWithoutTrump, 'hearts', 'spades', true)).toBe(true);
+  });
+
+  it('for all subsequent turns after reveal, playing trump when void is OPTIONAL', () => {
+    // isMandatoryTrumpTurn is FALSE on subsequent turns
+    const trumpCard = handWithTrump[0]; // s-j (Trump)
+    const nonTrumpCard = handWithTrump[2]; // c-k (Clubs)
+
+    // Player can choose to play trump OR slough non-trump!
+    expect(isLegalPlay(trumpCard, handWithTrump, 'hearts', 'spades', false)).toBe(true);
+    expect(isLegalPlay(nonTrumpCard, handWithTrump, 'hearts', 'spades', false)).toBe(true);
+  });
+
+  it('in Joker Mode (No-Trump), playing any card when void in led suit is legal on reveal turn', () => {
+    // In Joker mode, trumpSuit is null
+    const card = handWithTrump[0];
+    expect(isLegalPlay(card, handWithTrump, 'hearts', null, true)).toBe(true);
+  });
+
+  it('isMandatoryTrumpTurn correctly identifies exact turn of reveal', () => {
+    // Player 1 revealed trump in trick 2
+    const roundState = {
+      trumpRevealed: true,
+      trumpRevealedBy: 1 as PlayerId,
+      trumpRevealedInTrick: 2,
+      currentTrick: {
+        trickNumber: 2,
+        cards: [
+          { playerId: 0 as PlayerId, card: { id: 'h-a', suit: 'hearts' as const, rank: 'A' as const, points: 1 } },
+        ],
+      },
+    };
+
+    // Player 1 has not played yet in trick 2 -> TRUE!
+    expect(isMandatoryTrumpTurn(roundState, 1)).toBe(true);
+
+    // For Player 2 in trick 2 -> FALSE (not the revealer)
+    expect(isMandatoryTrumpTurn(roundState, 2)).toBe(false);
+
+    // Once Player 1 plays card in trick 2 -> FALSE!
+    const roundStateAfterPlay = {
+      ...roundState,
+      currentTrick: {
+        ...roundState.currentTrick,
+        cards: [
+          ...roundState.currentTrick.cards,
+          { playerId: 1 as PlayerId, card: { id: 's-j', suit: 'spades' as const, rank: 'J' as const, points: 3 } },
+        ],
+      },
+    };
+    expect(isMandatoryTrumpTurn(roundStateAfterPlay, 1)).toBe(false);
+
+    // In trick 3 (subsequent trick) -> FALSE for Player 1!
+    const roundStateNextTrick = {
+      ...roundState,
+      currentTrick: {
+        trickNumber: 3,
+        cards: [],
+      },
+    };
+    expect(isMandatoryTrumpTurn(roundStateNextTrick, 1)).toBe(false);
   });
 });
 

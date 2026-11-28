@@ -105,7 +105,7 @@ class SoundEngine {
   /**
    * Dramatic reveal sound chord when Trump & Mode are revealed!
    */
-  public playTrumpReveal(mode: 'FORWARD' | 'REVERSE') {
+  public playTrumpReveal(mode: 'FORWARD' | 'REVERSE' | 'JOKER' = 'FORWARD') {
     if (this.isMuted) return;
     try {
       this.initContext();

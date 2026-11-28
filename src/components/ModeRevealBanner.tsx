@@ -7,7 +7,7 @@ import { Sparkles, Eye, Crown, RefreshCcw, Dice5, X } from 'lucide-react';
 
 interface ModeRevealBannerProps {
   isOpen: boolean;
-  trumpSuit: Suit;
+  trumpSuit: Suit | null;
   gameMode: GameMode;
   trumpSelectionMode?: TrumpSelectionMode;
   indicatorCard?: Card | null;
@@ -41,37 +41,39 @@ export const ModeRevealBanner: React.FC<ModeRevealBannerProps> = ({
   if (!isOpen) return null;
 
   const revealerName = PLAYER_CONFIGS[revealedBy]?.name || `Player ${revealedBy + 1}`;
-  const suitInfo = SUIT_DISPLAY[trumpSuit];
-
-  const isForwardJoker = trumpSelectionMode === 'FORWARD_JOKER';
-  const isReverseJoker = trumpSelectionMode === 'REVERSE_JOKER';
-  const isSeventhCard = trumpSelectionMode === 'SEVENTH_CARD';
+  const isJokerMode = trumpSelectionMode === 'JOKER' || !trumpSuit;
+  const suitInfo = trumpSuit ? SUIT_DISPLAY[trumpSuit] : null;
 
   return (
     <div className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-3 pointer-events-none animate-in slide-in-from-top-4 duration-300">
       <div className="w-full rounded-2xl p-3 shadow-2xl flex items-center justify-between gap-3 text-slate-100 border-2 border-amber-400 bg-zinc-950/95 pointer-events-auto">
         <div className="flex items-center gap-2.5">
-          <span className={`text-2xl sm:text-3xl ${suitInfo.color} filter drop-shadow`}>
-            {suitInfo.symbol}
-          </span>
+          {isJokerMode ? (
+            <span className="text-3xl filter drop-shadow">🃏</span>
+          ) : (
+            <span className={`text-2xl sm:text-3xl ${suitInfo!.color} filter drop-shadow`}>
+              {suitInfo!.symbol}
+            </span>
+          )}
           <div className="flex flex-col text-left leading-tight">
             <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
               Trump Revealed • {revealerName}
             </span>
             <div className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
-              <span>{suitInfo.name}</span>
-              {isForwardJoker ? (
-                <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black border border-amber-400/30">
-                  Joker: {jokerRank}
-                </span>
-              ) : isReverseJoker ? (
-                <span className="px-1.5 py-0.2 rounded bg-fuchsia-500/20 text-fuchsia-300 text-[10px] font-black border border-fuchsia-400/30">
-                  Rev Joker: {jokerRank}
-                </span>
+              {isJokerMode ? (
+                <>
+                  <span>🃏 Joker Mode</span>
+                  <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 text-[10px] font-black border border-purple-400/30">
+                    No-Trump (Led Suit Wins)
+                  </span>
+                </>
               ) : (
-                <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black border border-emerald-400/30">
-                  Mode: {gameMode === 'REVERSE' ? "2 (Reverse)" : "3 (Forward)"}
-                </span>
+                <>
+                  <span>{suitInfo!.name}</span>
+                  <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black border border-emerald-400/30">
+                    Mode: {gameMode === 'REVERSE' ? '2 (Reverse)' : '3 (Forward)'}
+                  </span>
+                </>
               )}
             </div>
           </div>

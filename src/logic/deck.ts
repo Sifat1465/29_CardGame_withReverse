@@ -28,6 +28,12 @@ export const INDICATOR_CARDS: Record<GameMode, IndicatorCard> = {
     name: '2 - Reverse Mode',
     description: 'Inverted Hierarchy: 7 > 8 > Q > K > 10 > A > 9 > J (Sevens are highest!)',
   },
+  JOKER: {
+    value: '3',
+    mode: 'JOKER',
+    name: '🃏 Joker Mode',
+    description: 'No-Trump: Forward Hierarchy (J > 9 > A > 10 > K > Q > 8 > 7), only led suit wins',
+  },
 };
 
 export const SUIT_ORDER: Record<Suit, number> = {

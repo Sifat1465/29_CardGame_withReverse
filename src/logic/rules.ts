@@ -104,18 +104,28 @@ export function getCardsOfSuit(hand: Card[], suit: Suit): Card[] {
 }
 
 /**
- * Check if a card can be legally played
+ * Check if a card can be legally played.
+ *
+ * Rules:
+ * 1. Must follow led suit if player holds any card of that suit.
+ * 2. Mandatory Trump Play Rule on Reveal:
+ *    - When a player cannot follow the lead suit and chooses to reveal the hidden trump,
+ *      that specific player who revealed the trump MUST play a trump card on that exact turn
+ *      (if they have at least one trump card in their hand).
+ *    - For all subsequent turns after the reveal (including for the player who revealed it),
+ *      playing a trump card when void in the lead suit is OPTIONAL (players can play any card they want).
+ *    - In Joker Mode (No-Trump), there is no trump suit, so any card can be played when void in the led suit.
  */
 export function isLegalPlay(
   card: Card,
   hand: Card[],
   ledSuit: Suit | null,
   trumpSuit: Suit | null,
-  isRevealingOnThisPlay: boolean = false
+  isMandatoryTrumpTurn: boolean = false
 ): boolean {
   if (!hand.some((c) => c.id === card.id)) return false;
 
-  // Leading card: any card is valid
+  // Leading card: any card in hand is valid
   if (!ledSuit) return true;
 
   // Must follow led suit if player has it
@@ -125,17 +135,38 @@ export function isLegalPlay(
   }
 
   // Player does NOT have led suit:
-  // If the player is the one who revealed trump on THIS turn, they MUST play trump if they have it
-  if (isRevealingOnThisPlay && trumpSuit) {
+  // If this is the exact turn where this player revealed the hidden trump,
+  // this specific player MUST play a trump card if they have at least one in hand.
+  if (isMandatoryTrumpTurn && trumpSuit) {
     const playerHasTrump = hasSuit(hand, trumpSuit);
     if (playerHasTrump) {
       return card.suit === trumpSuit;
     }
-    return true;
   }
 
-  // Otherwise, trumping is optional! Player can play trump or any card from hand.
+  // For all subsequent turns after the reveal (including for the player who revealed it),
+  // playing a trump card when void in the lead suit is optional (players can play any card they want).
   return true;
+}
+
+/**
+ * Helper to determine if the current play is the exact turn where the player revealed trump
+ */
+export function isMandatoryTrumpTurn(
+  round: {
+    trumpRevealed: boolean;
+    trumpRevealedBy: PlayerId | null;
+    trumpRevealedInTrick: number | null;
+    currentTrick: { trickNumber: number; cards: { playerId: PlayerId }[] };
+  },
+  playerId: PlayerId
+): boolean {
+  return (
+    round.trumpRevealed &&
+    round.trumpRevealedBy === playerId &&
+    round.trumpRevealedInTrick === round.currentTrick.trickNumber &&
+    !round.currentTrick.cards.some((p) => p.playerId === playerId)
+  );
 }
 
 /**
@@ -230,8 +261,10 @@ export function getCurrentTrickStatus(
 /**
  * Marriage (Pair) check:
  * A player holding both King (K) and Queen (Q) of the Trump suit can declare Marriage.
+ * (In Joker Mode / No-Trump, trumpSuit is null, so marriage is not available).
  */
-export function checkMarriageAvailable(hand: Card[], trumpSuit: Suit): boolean {
+export function checkMarriageAvailable(hand: Card[], trumpSuit: Suit | null): boolean {
+  if (!trumpSuit) return false;
   const hasK = hand.some((c) => c.suit === trumpSuit && c.rank === 'K');
   const hasQ = hand.some((c) => c.suit === trumpSuit && c.rank === 'Q');
   return hasK && hasQ;
@@ -242,8 +275,9 @@ export function checkMarriageAvailable(hand: Card[], trumpSuit: Suit): boolean {
  */
 export function findMarriageHolder(
   hands: Record<PlayerId, Card[]>,
-  trumpSuit: Suit
+  trumpSuit: Suit | null
 ): { available: boolean; playerId: PlayerId | null; teamId: TeamId | null } {
+  if (!trumpSuit) return { available: false, playerId: null, teamId: null };
   for (let p = 0; p < 4; p++) {
     const pid = p as PlayerId;
     if (checkMarriageAvailable(hands[pid], trumpSuit)) {
