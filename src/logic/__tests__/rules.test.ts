@@ -371,7 +371,7 @@ describe('Joker Mode (No-Trump) - Hierarchy & Led-Suit-Only Rules', () => {
     expect(result.points).toBe(5);
   });
 
-  it('in Joker Mode, highest card of led suit wins according to Forward ranking (J > 9 > A > 10 > K > Q > 8 > 7)', () => {
+  it('in Reverse Joker Mode, highest card of led suit wins according to Reverse ranking (7 > 8 > Q > K > 10 > A > 9 > J)', () => {
     const trick: Trick = {
       trickNumber: 3,
       leadPlayerId: 2,
@@ -379,15 +379,36 @@ describe('Joker Mode (No-Trump) - Hierarchy & Led-Suit-Only Rules', () => {
         { card: { id: 'c-9', suit: 'clubs', rank: '9', points: 2 }, playerId: 2 },
         { card: { id: 'c-a', suit: 'clubs', rank: 'A', points: 1 }, playerId: 3 },
         { card: { id: 'c-j', suit: 'clubs', rank: 'J', points: 3 }, playerId: 0 },
-        { card: { id: 'c-10', suit: 'clubs', rank: '10', points: 1 }, playerId: 1 },
+        { card: { id: 'c-7', suit: 'clubs', rank: '7', points: 0 }, playerId: 1 },
       ],
-      points: 7,
+      points: 6,
     };
 
-    const result = evaluateTrick(trick, null, true, 'FORWARD', null);
-    // Jack of Clubs is highest in Forward ranking (J > 9 > A > 10)
-    expect(result.winnerPlayerId).toBe(0);
-    expect(result.points).toBe(7);
+    // In Reverse Joker Mode: trumpSuit is null, trumpRevealed is true, mode is REVERSE
+    const result = evaluateTrick(trick, null, true, 'REVERSE', null);
+    // 7 of Clubs is highest in Reverse ranking (7 > 8 > Q > K > 10 > A > 9 > J)
+    expect(result.winnerPlayerId).toBe(1);
+    expect(result.points).toBe(6);
+  });
+
+  it('in Reverse Joker Mode before reveal, Forward ranking applies; after reveal, Reverse ranking applies', () => {
+    const trick: Trick = {
+      trickNumber: 1,
+      leadPlayerId: 0,
+      cards: [
+        { card: { id: 'h-j', suit: 'hearts', rank: 'J', points: 3 }, playerId: 0 },
+        { card: { id: 'h-7', suit: 'hearts', rank: '7', points: 0 }, playerId: 1 },
+      ],
+      points: 3,
+    };
+
+    // Before reveal: Forward mode applies -> J beats 7!
+    const resultBefore = evaluateTrick(trick, null, false, 'REVERSE', null);
+    expect(resultBefore.winnerPlayerId).toBe(0);
+
+    // After reveal: Reverse mode applies -> 7 beats J!
+    const resultAfter = evaluateTrick(trick, null, true, 'REVERSE', null);
+    expect(resultAfter.winnerPlayerId).toBe(1);
   });
 });
 

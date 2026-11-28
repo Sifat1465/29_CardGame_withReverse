@@ -24,6 +24,8 @@ export const FORWARD_POWER: Record<Rank, number> = {
   Q: 2,
   '8': 1,
   '7': 0,
+  '3': 0,
+  '2': 0,
 };
 
 export const REVERSE_POWER: Record<Rank, number> = {
@@ -35,6 +37,8 @@ export const REVERSE_POWER: Record<Rank, number> = {
   A: 2,
   '9': 1,
   J: 0,
+  '2': 0,
+  '3': 0,
 };
 
 /**

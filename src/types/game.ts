@@ -1,16 +1,16 @@
 export type Suit = 'spades' | 'hearts' | 'diamonds' | 'clubs';
 
-export type Rank = 'J' | '9' | 'A' | '10' | 'K' | 'Q' | '8' | '7';
+export type Rank = 'J' | '9' | 'A' | '10' | 'K' | 'Q' | '8' | '7' | '2' | '3';
 
 export type GameMode = 'FORWARD' | 'REVERSE' | 'JOKER'; // Forward = '3', Reverse = '2', Joker = 'Joker (No-Trump)'
 
 export type TrumpSelectionMode =
   | 'FORWARD_STANDARD' // Standard Trump with Forward Mode '3' (J > 9 > A > 10 > K > Q > 8 > 7)
   | 'REVERSE_MODE' // Reverse Mode with Indicator '2' (7 > 8 > Q > K > 10 > A > 9 > J)
-  | 'JOKER' // Joker Mode (No-Trump): No suit acts as trump, only lead suit wins
+  | 'FORWARD_JOKER' // Forward Joker (No-Trump): J > 9 > A > 10 > K > Q > 8 > 7, only led suit wins, 'Forward' under 🃏
+  | 'REVERSE_JOKER' // Reverse Joker (No-Trump): Inverted 7 > 8 > Q > K > 10 > A > 9 > J, only led suit wins, 'Rev' under 🃏
+  | 'JOKER' // (generic alias for Forward Joker)
   | 'SEVENTH_CARD' // 7th card dealt to bidder automatically becomes secret Trump
-  | 'FORWARD_JOKER' // Legacy Joker mode (+1 higher)
-  | 'REVERSE_JOKER' // Legacy Joker mode (-1 lower)
   | 'STANDARD'
   | 'REVERSE';
 

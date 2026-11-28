@@ -135,77 +135,112 @@ export const TableView: React.FC<TableViewProps> = ({
       <div className="absolute inset-4 sm:inset-6 rounded-[26px] sm:rounded-[40px] border border-emerald-500/10 pointer-events-none" />
 
       {/* DEDICATED TRUMP SECTION (Top Right of Table) */}
-      {(round.trumpSuit !== null || round.trumpSelectionMode === 'JOKER') && (
-        <div className="absolute top-2.5 sm:top-4 right-2.5 sm:right-6 z-20 flex flex-col items-center animate-in fade-in">
-          <div className="px-2 py-0.5 rounded-t-lg bg-slate-950/90 border border-b-0 border-amber-500/40 text-[9px] font-black uppercase tracking-wider text-amber-400">
-            TRUMP
-          </div>
-          <div
-            onClick={() => {
-              if (canMyRevealTrump) onRevealTrumpAndMode();
-            }}
-            className={`p-1.5 rounded-xl bg-slate-950/90 border border-amber-500/40 shadow-2xl flex flex-col items-center gap-1 transition-all ${
-              canMyRevealTrump
-                ? 'cursor-pointer hover:scale-105 ring-2 ring-amber-400 shadow-amber-400/30 animate-pulse'
-                : ''
-            }`}
-            title={
-              canMyRevealTrump
-                ? 'Click to Ask / Reveal Trump'
-                : round.trumpRevealed
-                ? 'Trump Card (Revealed)'
-                : 'Trump Card (Face-Down / Hidden)'
-            }
-          >
-            {round.trumpRevealed ? (
-              round.trumpSelectionMode === 'JOKER' ? (
-                <CardView isJokerCard={true} size="sm" />
-              ) : (
-                <CardView
-                  card={
-                    round.indicatorCard || {
-                      id: 'trump-card-display',
-                      suit: round.trumpSuit || 'spades',
-                      rank: round.jokerRank || 'J',
-                      points: 3,
-                    }
-                  }
-                  size="sm"
-                  activeMode={round.gameMode || 'FORWARD'}
-                />
-              )
-            ) : (
-              <div className="relative">
-                <CardView isFaceDown={true} size="sm" />
-                {canMyRevealTrump && (
-                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 bg-amber-500 text-slate-950 font-black text-[8px] rounded-full whitespace-nowrap shadow">
-                    REVEAL
-                  </span>
-                )}
-              </div>
-            )}
+      {(() => {
+        const isJokerMode =
+          round.trumpSelectionMode === 'FORWARD_JOKER' ||
+          round.trumpSelectionMode === 'REVERSE_JOKER' ||
+          round.trumpSelectionMode === 'JOKER';
+        const isRevJoker =
+          round.trumpSelectionMode === 'REVERSE_JOKER' ||
+          (isJokerMode && round.gameMode === 'REVERSE');
+        const isSeventhCard = round.trumpSelectionMode === 'SEVENTH_CARD';
 
-            {/* Mode Badge: 2 for reverse, 3 for forward, 🃏 Joker for joker */}
-            {round.trumpRevealed ? (
-              <div className="mt-0.5">
-                {round.trumpSelectionMode === 'JOKER' ? (
-                  <span className="px-2 py-0.5 rounded-full bg-purple-500/25 text-purple-200 border border-purple-400/50 text-[10px] font-black tracking-tight whitespace-nowrap shadow flex items-center gap-1">
-                    <span>🃏</span> Joker
-                  </span>
-                ) : round.gameMode === 'REVERSE' ? (
-                  <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/50 text-xs font-black shadow">
-                    2
-                  </span>
+        if (round.trumpSuit === null && !isJokerMode && !isSeventhCard) return null;
+
+        return (
+          <div className="absolute top-2.5 sm:top-4 right-2.5 sm:right-6 z-20 flex flex-col items-center animate-in fade-in">
+            <div className="px-2 py-0.5 rounded-t-lg bg-slate-950/90 border border-b-0 border-amber-500/40 text-[9px] font-black uppercase tracking-wider text-amber-400">
+              TRUMP
+            </div>
+            <div
+              onClick={() => {
+                if (canMyRevealTrump) onRevealTrumpAndMode();
+              }}
+              className={`p-1.5 rounded-xl bg-slate-950/90 border border-amber-500/40 shadow-2xl flex flex-col items-center gap-1 transition-all ${
+                canMyRevealTrump
+                  ? 'cursor-pointer hover:scale-105 ring-2 ring-amber-400 shadow-amber-400/30 animate-pulse'
+                  : ''
+              }`}
+              title={
+                canMyRevealTrump
+                  ? 'Click to Ask / Reveal Trump'
+                  : round.trumpRevealed
+                  ? 'Trump Card (Revealed)'
+                  : 'Trump Card (Face-Down / Hidden)'
+              }
+            >
+              {round.trumpRevealed ? (
+                isJokerMode ? (
+                  <CardView
+                    isJokerCard={true}
+                    jokerSubtext={isRevJoker ? 'Rev' : 'Forward'}
+                    size="sm"
+                  />
+                ) : isSeventhCard && round.seventhCard ? (
+                  <CardView
+                    card={round.seventhCard}
+                    subtext={round.gameMode === 'REVERSE' ? 'Reverse' : 'Forward'}
+                    size="sm"
+                    activeMode={round.gameMode || 'FORWARD'}
+                  />
                 ) : (
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 text-xs font-black shadow">
-                    3
-                  </span>
-                )}
-              </div>
-            ) : null}
+                  <CardView
+                    card={
+                      round.indicatorCard || {
+                        id: 'trump-card-display',
+                        suit: round.trumpSuit || 'spades',
+                        rank: round.gameMode === 'REVERSE' ? '2' : '3',
+                        points: 0,
+                      }
+                    }
+                    subtext={round.gameMode === 'REVERSE' ? 'Reverse' : 'Forward'}
+                    size="sm"
+                    activeMode={round.gameMode || 'FORWARD'}
+                  />
+                )
+              ) : (
+                <div className="relative">
+                  <CardView isFaceDown={true} size="sm" />
+                  {canMyRevealTrump && (
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 bg-amber-500 text-slate-950 font-black text-[8px] rounded-full whitespace-nowrap shadow">
+                      REVEAL
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Mode Badge underneath trump card */}
+              {round.trumpRevealed ? (
+                <div className="mt-0.5">
+                  {isJokerMode ? (
+                    <span className="px-2 py-0.5 rounded-full bg-purple-500/25 text-purple-200 border border-purple-400/50 text-[10px] font-black tracking-tight whitespace-nowrap shadow flex items-center gap-1">
+                      <span>🃏</span> {isRevJoker ? 'Rev Joker' : 'Forward Joker'}
+                    </span>
+                  ) : isSeventhCard ? (
+                    <span
+                      className={`px-2 py-0.5 rounded-full ${
+                        round.gameMode === 'REVERSE'
+                          ? 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/50'
+                          : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+                      } border text-[10px] font-black shadow whitespace-nowrap`}
+                    >
+                      7th ({round.gameMode === 'REVERSE' ? 'Reverse' : 'Forward'})
+                    </span>
+                  ) : round.gameMode === 'REVERSE' ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/50 text-xs font-black shadow whitespace-nowrap">
+                      2 (Reverse)
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 text-xs font-black shadow whitespace-nowrap">
+                      3 (Forward)
+                    </span>
+                  )}
+                </div>
+              ) : null}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TOP: Partner Seat */}
       <div className="relative z-10 flex flex-col items-center gap-1 mt-1 shrink-0">

@@ -61,12 +61,10 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
       onConfirm('FORWARD_STANDARD', selectedSuit, 'FORWARD', null);
     } else if (activeTab === 'REVERSE_MODE') {
       onConfirm('REVERSE_MODE', selectedSuit, 'REVERSE', null);
-    } else if (activeTab === 'JOKER') {
-      onConfirm('JOKER', null, 'FORWARD', null);
     } else if (activeTab === 'FORWARD_JOKER') {
-      onConfirm('FORWARD_JOKER', selectedCard.suit, 'FORWARD', selectedCard);
+      onConfirm('FORWARD_JOKER', null, 'FORWARD', null);
     } else if (activeTab === 'REVERSE_JOKER') {
-      onConfirm('REVERSE_JOKER', selectedCard.suit, 'FORWARD', selectedCard);
+      onConfirm('REVERSE_JOKER', null, 'REVERSE', null);
     } else if (activeTab === 'SEVENTH_CARD') {
       onConfirm('SEVENTH_CARD', null, 'FORWARD', null);
     }
@@ -147,70 +145,85 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
           )}
         </div>
 
-        {/* 4 Mode Selector Tabs */}
+        {/* 5 Mode Selector Tabs */}
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
             Choose Trump Mode:
           </span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
             {/* 1. Forward Mode '3' */}
             <button
               type="button"
               onClick={() => setActiveTab('FORWARD_STANDARD')}
-              className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
+              className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
                 activeTab === 'FORWARD_STANDARD'
                   ? 'bg-emerald-950 border-emerald-400 text-emerald-200 ring-2 ring-emerald-400/40'
                   : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
               }`}
             >
-              <ArrowUpRight className="w-4 h-4 text-emerald-400" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400" />
               <span className="truncate">Forward '3'</span>
-              <span className="text-[9px] opacity-70 font-normal">Standard J&gt;9</span>
+              <span className="text-[9px] opacity-70 font-normal">Card '3'</span>
             </button>
 
             {/* 2. Reverse Mode '2' */}
             <button
               type="button"
               onClick={() => setActiveTab('REVERSE_MODE')}
-              className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
+              className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
                 activeTab === 'REVERSE_MODE'
                   ? 'bg-purple-950 border-fuchsia-400 text-fuchsia-200 ring-2 ring-fuchsia-400/40'
                   : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
               }`}
             >
-              <RefreshCcw className="w-4 h-4 text-fuchsia-400" />
+              <RefreshCcw className="w-3.5 h-3.5 text-fuchsia-400" />
               <span className="truncate">Reverse '2'</span>
-              <span className="text-[9px] opacity-70 font-normal">Inverted 7&gt;8</span>
+              <span className="text-[9px] opacity-70 font-normal">Card '2'</span>
             </button>
 
-            {/* 3. Joker Mode (No-Trump) */}
+            {/* 3. Forward Joker */}
             <button
               type="button"
-              onClick={() => setActiveTab('JOKER')}
-              className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
-                activeTab === 'JOKER'
+              onClick={() => setActiveTab('FORWARD_JOKER')}
+              className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
+                activeTab === 'FORWARD_JOKER'
                   ? 'bg-purple-950 border-amber-400 text-amber-200 ring-2 ring-amber-400/40'
                   : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
               }`}
             >
-              <span className="text-base leading-none">🃏</span>
-              <span className="truncate">Joker Mode</span>
-              <span className="text-[9px] opacity-70 font-normal">No-Trump</span>
+              <span className="text-sm leading-none">🃏</span>
+              <span className="truncate">Fwd Joker</span>
+              <span className="text-[9px] opacity-70 font-normal">Forward</span>
             </button>
 
-            {/* 4. 7th Card Mode */}
+            {/* 4. Reverse Joker */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('REVERSE_JOKER')}
+              className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
+                activeTab === 'REVERSE_JOKER'
+                  ? 'bg-fuchsia-950 border-fuchsia-400 text-fuchsia-200 ring-2 ring-fuchsia-400/40'
+                  : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span className="text-sm leading-none">🃏</span>
+              <span className="truncate">Rev Joker</span>
+              <span className="text-[9px] opacity-70 font-normal">Rev</span>
+            </button>
+
+            {/* 5. 7th Card Mode */}
             <button
               type="button"
               onClick={() => setActiveTab('SEVENTH_CARD')}
-              className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
+              className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all text-xs font-bold cursor-pointer ${
                 activeTab === 'SEVENTH_CARD'
                   ? 'bg-amber-950 border-amber-400 text-amber-200 ring-2 ring-amber-400/40'
                   : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Dice5 className="w-4 h-4 text-amber-400" />
+              <Dice5 className="w-3.5 h-3.5 text-amber-400" />
               <span className="truncate">7th Card</span>
-              <span className="text-[9px] opacity-70 font-normal">Mystery Trump</span>
+              <span className="text-[9px] opacity-70 font-normal">Mystery Card</span>
             </button>
           </div>
         </div>
@@ -258,6 +271,25 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Preview of Trump Card (3 of selected suit) */}
+            <div className="p-2.5 rounded-xl bg-slate-950/90 border border-emerald-500/40 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <CardView
+                  card={{ id: 'preview-3', suit: selectedSuit, rank: '3', points: 0 }}
+                  size="xs"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-emerald-300 block">Trump Card on Table:</span>
+                  <span className="text-slate-300">
+                    <strong>{selectedSuit.toUpperCase()} '3'</strong> Card (Forward)
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-400/30">
+                Forward 3
+              </span>
             </div>
           </div>
         )}
@@ -307,39 +339,96 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
                 );
               })}
             </div>
+
+            {/* Preview of Trump Card (2 of selected suit) */}
+            <div className="p-2.5 rounded-xl bg-slate-950/90 border border-fuchsia-500/40 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <CardView
+                  card={{ id: 'preview-2', suit: selectedSuit, rank: '2', points: 0 }}
+                  size="xs"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-fuchsia-300 block">Trump Card on Table:</span>
+                  <span className="text-slate-300">
+                    <strong>{selectedSuit.toUpperCase()} '2'</strong> Card (Reverse)
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10px] px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300 font-bold border border-fuchsia-400/30">
+                Reverse 2
+              </span>
+            </div>
           </div>
         )}
 
-        {/* Tab 3: Joker Mode (No-Trump) */}
-        {activeTab === 'JOKER' && (
-          <div className="flex flex-col gap-3 p-4 rounded-2xl bg-purple-950/40 border border-purple-500/40 animate-in fade-in">
+        {/* Tab 3: Forward Joker */}
+        {activeTab === 'FORWARD_JOKER' && (
+          <div className="flex flex-col gap-3 p-4 rounded-2xl bg-purple-950/40 border border-amber-500/40 animate-in fade-in">
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
-                  <span className="text-base">🃏</span> Joker Mode (No-Trump)
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <span className="text-base">🃏</span> Forward Joker Mode (No-Trump)
                 </span>
                 <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                   No suit acts as trump. Card power follows standard Forward ranking (<strong className="text-emerald-300">J &gt; 9 &gt; A &gt; 10 &gt; K &gt; Q &gt; 8 &gt; 7</strong>), and <strong>only the lead suit of the trick can win</strong>!
                 </p>
               </div>
-              <span className="px-2.5 py-1 bg-purple-500/20 text-purple-200 border border-purple-400/40 rounded-xl text-xs font-black shadow flex items-center gap-1">
-                <span>🃏</span> NO-TRUMP
+              <span className="px-2.5 py-1 bg-amber-500/20 text-amber-200 border border-amber-400/40 rounded-xl text-xs font-black shadow flex items-center gap-1">
+                <span>🃏</span> FORWARD
               </span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-950/90 border border-purple-500/30 flex items-center gap-4">
+            <div className="p-4 rounded-2xl bg-slate-950/90 border border-amber-500/30 flex items-center gap-4">
               <div className="shrink-0">
-                <CardView isJokerCard={true} size="md" />
+                <CardView isJokerCard={true} jokerSubtext="Forward" size="md" />
               </div>
               <div className="flex flex-col gap-1.5 text-xs text-slate-200">
                 <div className="flex items-center gap-1.5 font-bold text-amber-300">
-                  <span>👑 Joker Trump Symbol:</span>
+                  <span>👑 Joker Symbol:</span>
                   <span className="text-lg">🃏</span>
+                  <span className="text-xs text-amber-400 underline font-mono">Forward</span>
                 </div>
                 <div className="text-[11px] text-slate-300 leading-normal space-y-1">
-                  <div>• <strong>কোনো ট্রাম্প স্যুট নেই:</strong> খেলাটি পুরোপুরি নো-ট্রাম্প (No-Trump) মোডে চলবে।</div>
-                  <div>• <strong>কেবল লিড স্যুট জিতবে:</strong> প্রতিটি ট্রিকের লিড করা স্যুটের সর্বোচ্চ কার্ডটি জয়ী হবে। অন্য কোনো স্যুট ট্রাম্প করতে পারবে না।</div>
-                  <div>• <strong>স্ট্যান্ডার্ড পয়েন্ট:</strong> পয়েন্ট মান অপরিবর্তিত থাকবে (J=3p, 9=2p, A=1p, 10=1p)।</div>
+                  <div>• ট্রাম্প কার্ডে 🃏 জোকার সিম্বলের নিচে <strong>Forward</strong> লেখা থাকবে।</div>
+                  <div>• কোনো স্যুট ট্রাম্প হবে না — কেবল লিড স্যুট জিতবে (J &gt; 9 &gt; A &gt; 10)।</div>
+                  <div>• পয়েন্ট মান অপরিবর্তিত থাকবে (J=3p, 9=2p, A=1p, 10=1p)।</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 4: Reverse Joker */}
+        {activeTab === 'REVERSE_JOKER' && (
+          <div className="flex flex-col gap-3 p-4 rounded-2xl bg-fuchsia-950/40 border border-fuchsia-500/40 animate-in fade-in">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-fuchsia-300 flex items-center gap-1.5">
+                  <span className="text-base">🃏</span> Reverse Joker Mode (No-Trump • Rev)
+                </span>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  No suit acts as trump. After reveal, card power follows completely inverted Reverse ranking (<strong className="text-fuchsia-300">7 &gt; 8 &gt; Q &gt; K &gt; 10 &gt; A &gt; 9 &gt; J</strong>), and <strong>only the lead suit can win</strong>!
+                </p>
+              </div>
+              <span className="px-2.5 py-1 bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40 rounded-xl text-xs font-black shadow flex items-center gap-1">
+                <span>🃏</span> REV
+              </span>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-950/90 border border-fuchsia-500/30 flex items-center gap-4">
+              <div className="shrink-0">
+                <CardView isJokerCard={true} jokerSubtext="Rev" size="md" />
+              </div>
+              <div className="flex flex-col gap-1.5 text-xs text-slate-200">
+                <div className="flex items-center gap-1.5 font-bold text-fuchsia-300">
+                  <span>👑 Joker Symbol:</span>
+                  <span className="text-lg">🃏</span>
+                  <span className="text-xs text-fuchsia-400 underline font-mono">Rev</span>
+                </div>
+                <div className="text-[11px] text-slate-300 leading-normal space-y-1">
+                  <div>• ট্রাম্প কার্ডে 🃏 জোকার সিম্বলের নিচে <strong>Rev</strong> লেখা থাকবে।</div>
+                  <div>• রিভিলের পর সেভেন (7) সর্বোচ্চ ও জ্যাক (J) সর্বনিম্ন শক্তি হবে।</div>
+                  <div>• কেবল লিড স্যুট জিতবে, পয়েন্ট মান অপরিবর্তিত থাকবে (J=3p, 9=2p)।</div>
                 </div>
               </div>
             </div>

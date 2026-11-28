@@ -13,6 +13,8 @@ export const CARD_POINTS: Record<Rank, number> = {
   Q: 0,
   8: 0,
   7: 0,
+  2: 0,
+  3: 0,
 };
 
 export const INDICATOR_CARDS: Record<GameMode, IndicatorCard> = {
@@ -52,6 +54,8 @@ export const RANK_ORDER_FORWARD: Record<Rank, number> = {
   Q: 5,
   '8': 6,
   '7': 7,
+  '3': 8,
+  '2': 9,
 };
 
 export const RANK_ORDER_REVERSE: Record<Rank, number> = {
@@ -63,6 +67,8 @@ export const RANK_ORDER_REVERSE: Record<Rank, number> = {
   A: 5,
   '9': 6,
   J: 7,
+  '2': 8,
+  '3': 9,
 };
 
 /**

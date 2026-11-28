@@ -15,6 +15,8 @@ interface CardViewProps {
   onClick?: () => void;
   className?: string;
   isJokerCard?: boolean;
+  jokerSubtext?: string;
+  subtext?: string;
 }
 
 const SUIT_SYMBOLS: Record<Suit, string> = {
@@ -52,8 +54,11 @@ export const CardView: React.FC<CardViewProps> = ({
   onClick,
   className = '',
   isJokerCard = false,
+  jokerSubtext,
+  subtext,
 }) => {
   if (isJokerCard) {
+    const sub = jokerSubtext || (activeMode === 'REVERSE' ? 'Rev' : 'Forward');
     return (
       <div
         className={`relative ${SIZE_CLASSES[size]} rounded-lg bg-gradient-to-br from-purple-950 via-indigo-900 to-slate-950 border-2 border-amber-400/90 flex flex-col justify-between p-1 shadow-xl overflow-hidden shrink-0 select-none ${className}`}
@@ -64,8 +69,8 @@ export const CardView: React.FC<CardViewProps> = ({
         </div>
         <div className="my-auto flex flex-col items-center justify-center leading-none">
           <span className="text-2xl sm:text-3xl filter drop-shadow">🃏</span>
-          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-amber-300 font-serif mt-0.5">
-            NO-TRUMP
+          <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-amber-300 font-serif mt-0.5">
+            {sub}
           </span>
         </div>
         <div className="flex items-center justify-between text-amber-300 font-black leading-none rotate-180">
@@ -100,11 +105,24 @@ export const CardView: React.FC<CardViewProps> = ({
   const isClickable = isPlayable && onClick;
 
   const renderCenterGraphic = () => {
+    if (rank === '3' || rank === '2') {
+      const modeLabel = rank === '2' ? 'Reverse' : 'Forward';
+      return (
+        <div className="flex flex-col items-center justify-center leading-none">
+          <span className={`text-xl sm:text-2xl ${color.text} filter drop-shadow`}>{symbol}</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-amber-600 font-serif mt-0.5">
+            {subtext || modeLabel}
+          </span>
+        </div>
+      );
+    }
     if (rank === 'J') {
       return (
         <div className="flex flex-col items-center justify-center font-serif leading-none">
           <span className="text-base sm:text-lg filter drop-shadow">⚔️</span>
-          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">JACK</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">
+            {subtext || 'JACK'}
+          </span>
         </div>
       );
     }
@@ -112,7 +130,9 @@ export const CardView: React.FC<CardViewProps> = ({
       return (
         <div className="flex flex-col items-center justify-center font-serif leading-none">
           <span className="text-base sm:text-lg filter drop-shadow">👑</span>
-          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">QUEEN</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">
+            {subtext || 'QUEEN'}
+          </span>
         </div>
       );
     }
@@ -120,7 +140,9 @@ export const CardView: React.FC<CardViewProps> = ({
       return (
         <div className="flex flex-col items-center justify-center font-serif leading-none">
           <span className="text-base sm:text-lg filter drop-shadow">🤴</span>
-          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">KING</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-500 mt-0.5">
+            {subtext || 'KING'}
+          </span>
         </div>
       );
     }
@@ -128,7 +150,9 @@ export const CardView: React.FC<CardViewProps> = ({
       return (
         <div className="flex flex-col items-center justify-center leading-none">
           <span className={`text-xl sm:text-2xl ${color.text} filter drop-shadow`}>{symbol}</span>
-          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-400 mt-0.5">ACE</span>
+          <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-slate-400 mt-0.5">
+            {subtext || 'ACE'}
+          </span>
         </div>
       );
     }
@@ -136,7 +160,9 @@ export const CardView: React.FC<CardViewProps> = ({
     return (
       <div className="flex flex-col items-center justify-center leading-none">
         <span className={`text-lg sm:text-xl ${color.text}`}>{symbol}</span>
-        <span className="text-[8px] sm:text-[9px] font-bold text-slate-400 font-mono mt-0.5">{rank}</span>
+        <span className="text-[8px] sm:text-[9px] font-bold text-slate-400 font-mono mt-0.5">
+          {subtext || rank}
+        </span>
       </div>
     );
   };
@@ -178,6 +204,13 @@ export const CardView: React.FC<CardViewProps> = ({
         <span className="font-extrabold text-[11px] sm:text-xs font-serif tracking-tighter">{rank}</span>
         <span className="text-[9px] sm:text-[10px] leading-none">{symbol}</span>
       </div>
+
+      {/* Subtext badge for 7th card or special modes */}
+      {subtext && rank !== '3' && rank !== '2' && (
+        <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 px-1 py-0.2 text-[6px] sm:text-[7px] font-black uppercase tracking-wider rounded bg-amber-500/20 text-amber-600 border border-amber-400/40 whitespace-nowrap leading-none shadow-xs">
+          {subtext}
+        </div>
+      )}
 
       {/* Power ranking badge if requested */}
       {showPowerRank && (

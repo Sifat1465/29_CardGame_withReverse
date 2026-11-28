@@ -545,22 +545,41 @@ export function App() {
           }
         }
 
-        let finalTrumpSuit = selectedSuit;
+        let finalTrumpSuit: Suit | null = selectedSuit;
+        let finalIndicatorCard: Card | null = chosenIndicatorCard;
+        let finalMode: GameMode = mode;
         let jokerRank: Rank | null = null;
 
         if (selectionMode === 'FORWARD_STANDARD') {
           finalTrumpSuit = selectedSuit;
+          finalMode = 'FORWARD';
+          finalIndicatorCard = {
+            id: `trump-${selectedSuit}-3`,
+            suit: selectedSuit!,
+            rank: '3',
+            points: 0,
+          };
         } else if (selectionMode === 'REVERSE_MODE') {
           finalTrumpSuit = selectedSuit;
+          finalMode = 'REVERSE';
+          finalIndicatorCard = {
+            id: `trump-${selectedSuit}-2`,
+            suit: selectedSuit!,
+            rank: '2',
+            points: 0,
+          };
+        } else if (selectionMode === 'FORWARD_JOKER') {
+          finalTrumpSuit = null;
+          finalMode = 'FORWARD';
+          finalIndicatorCard = null;
+        } else if (selectionMode === 'REVERSE_JOKER') {
+          finalTrumpSuit = null;
+          finalMode = 'REVERSE';
+          finalIndicatorCard = null;
         } else if (selectionMode === 'JOKER') {
           finalTrumpSuit = null;
-          jokerRank = null;
-        } else if (selectionMode === 'FORWARD_JOKER' && chosenIndicatorCard) {
-          finalTrumpSuit = chosenIndicatorCard.suit;
-          jokerRank = getForwardJokerRank(chosenIndicatorCard.rank);
-        } else if (selectionMode === 'REVERSE_JOKER' && chosenIndicatorCard) {
-          finalTrumpSuit = chosenIndicatorCard.suit;
-          jokerRank = getReverseJokerRank(chosenIndicatorCard.rank);
+          finalMode = mode || 'FORWARD';
+          finalIndicatorCard = null;
         }
 
         const modeDesc =
@@ -568,13 +587,13 @@ export function App() {
             ? `Standard Trump Forward '3' (${selectedSuit})`
             : selectionMode === 'REVERSE_MODE'
             ? `Reverse Mode '2' (${selectedSuit}, Inverted 7>8)`
+            : selectionMode === 'FORWARD_JOKER'
+            ? `🃏 Forward Joker Mode (No-Trump, Forward J>9)`
+            : selectionMode === 'REVERSE_JOKER'
+            ? `🃏 Reverse Joker Mode (No-Trump, Rev 7>8)`
             : selectionMode === 'JOKER'
             ? `🃏 Joker Mode (No-Trump)`
-            : selectionMode === 'FORWARD_JOKER'
-            ? `Forward Joker Mode (Indicator: ${chosenIndicatorCard?.rank}${chosenIndicatorCard?.suit}, Supreme Joker: ${jokerRank})`
-            : selectionMode === 'REVERSE_JOKER'
-            ? `Reverse Joker Mode (Indicator: ${chosenIndicatorCard?.rank}${chosenIndicatorCard?.suit}, Supreme Joker: ${jokerRank})`
-            : `${mode === 'REVERSE' ? "Indicator '2' (Reverse)" : "Standard Trump"}`;
+            : `${finalMode === 'REVERSE' ? "Indicator '2' (Reverse)" : "Standard Trump"}`;
 
         const newLogs = [
           ...prev.logs,
@@ -586,8 +605,8 @@ export function App() {
           ...prev,
           trumpSelectionMode: selectionMode,
           trumpSuit: finalTrumpSuit,
-          gameMode: mode,
-          indicatorCard: chosenIndicatorCard,
+          gameMode: finalMode,
+          indicatorCard: finalIndicatorCard,
           jokerRank,
           seventhCard: null,
           hands: fullHands,
@@ -885,10 +904,17 @@ export function App() {
       if (prev.trumpSelectionMode === 'SEVENTH_CARD' && prev.seventhCard) {
         effectiveTrump = prev.seventhCard.suit;
       }
-      const isJokerMode = prev.trumpSelectionMode === 'JOKER';
+      const isJokerMode =
+        prev.trumpSelectionMode === 'JOKER' ||
+        prev.trumpSelectionMode === 'FORWARD_JOKER' ||
+        prev.trumpSelectionMode === 'REVERSE_JOKER';
       if (!effectiveTrump && !isJokerMode) return prev;
 
-      sounds.playTrumpReveal(prev.gameMode || 'FORWARD');
+      const isRevJoker =
+        prev.trumpSelectionMode === 'REVERSE_JOKER' ||
+        (isJokerMode && prev.gameMode === 'REVERSE');
+
+      sounds.playTrumpReveal(isJokerMode ? 'JOKER' : prev.gameMode || 'FORWARD');
 
       setRevealBannerState({
         isOpen: true,
@@ -906,8 +932,10 @@ export function App() {
       const newLogs = [
         ...prev.logs,
         isJokerMode
-          ? `🔮 Trump revealed by ${revealerName}! Mode is 🃏 JOKER (No-Trump). Only led suits can win.`
-          : `🔮 Trump revealed by ${revealerName}! Trump is ${effectiveTrump!.toUpperCase()}.`,
+          ? `🔮 Trump revealed by ${revealerName}! Mode is ${isRevJoker ? '🃏 REVERSE JOKER (Rev)' : '🃏 FORWARD JOKER (Forward)'} (No-Trump). ${isRevJoker ? 'Reverse ranking (7>8>Q>K>10>A>9>J)' : 'Forward ranking (J>9>A>10>K>Q>8>7)'}. Only led suits can win.`
+          : prev.trumpSelectionMode === 'SEVENTH_CARD'
+          ? `🔮 Trump revealed by ${revealerName}! 7th Card Trump is ${effectiveTrump!.toUpperCase()} (${prev.seventhCard?.rank} of ${effectiveTrump}) in ${prev.gameMode === 'REVERSE' ? 'Reverse Mode (Inverted 7>8)' : 'Forward Mode (Standard J>9)'}.`
+          : `🔮 Trump revealed by ${revealerName}! Trump is ${effectiveTrump!.toUpperCase()} (Indicator: ${prev.gameMode === 'REVERSE' ? "'2' (Reverse)" : "'3' (Forward)"}).`,
       ];
 
       if (prev.jokerRank && effectiveTrump) {
