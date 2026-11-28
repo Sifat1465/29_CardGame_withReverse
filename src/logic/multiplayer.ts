@@ -6,7 +6,8 @@ import { PlayerId } from '../types/game';
 export const PEER_ID_PREFIX = 'twentynine28-room-';
 
 export function formatRoomPeerId(roomCode: string): string {
-  return `${PEER_ID_PREFIX}${roomCode.trim().toLowerCase()}`;
+  const sanitized = roomCode.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  return `${PEER_ID_PREFIX}${sanitized}`;
 }
 
 export function generateRoomCode(): string {
@@ -18,17 +19,32 @@ export function generateRoomCode(): string {
   return code;
 }
 
-// Global high-availability STUN servers across Google, Cloudflare, Mozilla & Twilio
+// Global high-availability STUN + OpenRelay TURN servers across Google, Cloudflare, Mozilla, Twilio & Metered
+// This enables reliable peer-to-peer gameplay across different countries, symmetric NATs, firewalls, and mobile data (4G/5G)
 export const PEER_ICE_CONFIG = {
   iceServers: [
+    // Google STUN (Global Anycast)
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun3.l.google.com:19302' },
     { urls: 'stun:stun4.l.google.com:19302' },
+    // Cloudflare STUN (Global Edge)
     { urls: 'stun:stun.cloudflare.com:3478' },
+    // Mozilla STUN
     { urls: 'stun:stun.services.mozilla.com:3478' },
+    // Twilio Global STUN
     { urls: 'stun:global.stun.twilio.com:3478' },
+    // OpenRelay Free Global TURN Servers (Relays UDP & TCP over 80 and 443 across international networks & CGNAT)
+    {
+      urls: [
+        'turn:openrelay.metered.ca:80',
+        'turn:openrelay.metered.ca:443',
+        'turn:openrelay.metered.ca:443?transport=tcp',
+      ],
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
   ],
   iceCandidatePoolSize: 10,
 };
@@ -83,7 +99,17 @@ export function startHostSession(
 
     conn.on('data', (data) => {
       try {
-        callbacks.onClientMessage(conn, data as ClientAction);
+        const action = data as ClientAction;
+        if (action.type === 'PING') {
+          try {
+            conn.send({ type: 'PONG', timestamp: action.timestamp });
+          } catch {}
+          return;
+        }
+        if (action.type === 'PONG') {
+          return;
+        }
+        callbacks.onClientMessage(conn, action);
       } catch (e) {
         console.error('Error handling client message:', e);
       }
@@ -129,7 +155,19 @@ export function startHostSession(
     }
   };
 
+  // Heartbeat keepalive every 4 seconds to maintain NAT pinholes across international & mobile carriers
+  const heartbeatInterval = setInterval(() => {
+    connections.forEach((conn) => {
+      if (conn.open) {
+        try {
+          conn.send({ type: 'PING', timestamp: Date.now() });
+        } catch {}
+      }
+    });
+  }, 4000);
+
   const destroy = () => {
+    clearInterval(heartbeatInterval);
     connections.forEach((conn) => {
       try {
         conn.close();
@@ -194,7 +232,7 @@ export function startClientSession(
     const conn = peer.connect(targetHostId);
     connection = conn;
 
-    // Timeout if connection does not open within 12 seconds
+    // Timeout if connection does not open within 18 seconds (allows international TURN negotiation)
     connectionTimeout = setTimeout(() => {
       if (!isConnected) {
         console.warn('Connection to host timed out');
@@ -202,10 +240,10 @@ export function startClientSession(
           conn.close();
         } catch {}
         callbacks.onError(
-          new Error('কানেকশন টাইমআউট হয়েছে! নিশ্চিত করুন হোস্টের রুম খোলা আছে এবং উভয় ফোন একই ওয়াইফাই বা ইন্টারনেটে যুক্ত।')
+          new Error('কানেকশন টাইমআউট হয়েছে! নিশ্চিত করুন হোস্টের রুম খোলা আছে এবং উভয় ডিভাইসে ইন্টারনেট সংযোগ চালু রয়েছে।')
         );
       }
-    }, 12000);
+    }, 18000);
 
     conn.on('open', () => {
       isConnected = true;
@@ -215,7 +253,17 @@ export function startClientSession(
 
     conn.on('data', (data) => {
       try {
-        callbacks.onHostMessage(data as HostMessage);
+        const msg = data as HostMessage;
+        if (msg.type === 'PING') {
+          try {
+            conn.send({ type: 'PONG', timestamp: msg.timestamp });
+          } catch {}
+          return;
+        }
+        if (msg.type === 'PONG') {
+          return;
+        }
+        callbacks.onHostMessage(msg);
       } catch (e) {
         console.error('Error handling host message:', e);
       }

@@ -22,6 +22,8 @@ export type ClientAction =
   | { type: 'CLAIM_SEAT'; seatId: PlayerId; name: string }
   | { type: 'SET_READY'; isReady: boolean }
   | { type: 'START_MATCH' }
+  | { type: 'PING'; timestamp: number }
+  | { type: 'PONG'; timestamp: number }
   | { type: 'BID_ACTION'; playerId: PlayerId; action: number | 'PASS' }
   | {
       type: 'SELECT_TRUMP_AND_MODE';
@@ -73,6 +75,14 @@ export type HostMessage =
   | {
       type: 'PLAYER_LEFT';
       seatId: PlayerId;
+    }
+  | {
+      type: 'PING';
+      timestamp: number;
+    }
+  | {
+      type: 'PONG';
+      timestamp: number;
     }
   | {
       type: 'ERROR_MSG';

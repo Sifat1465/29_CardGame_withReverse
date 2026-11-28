@@ -20,6 +20,7 @@ import {
   REVERSE_POWER,
   getForwardJokerRank,
   getReverseJokerRank,
+  getPlayerRelationship,
 } from '../rules';
 import { Card, Trick, PlayerId } from '../../types/game';
 
@@ -502,6 +503,24 @@ describe('Mandatory Trump Play on Reveal vs. Optional on Subsequent Turns', () =
       },
     };
     expect(isMandatoryTrumpTurn(roundStateNextTrick, 1)).toBe(false);
+  });
+});
+
+describe('Player Seating & Relationships (Teammate vs Opponents)', () => {
+  it('correctly identifies South as YOU, North as TEAMMATE, East & West as OPPONENT for Seat 0', () => {
+    // When mySeat is 0 (South):
+    expect(getPlayerRelationship(0, 0)).toBe('YOU');
+    expect(getPlayerRelationship(2, 0)).toBe('TEAMMATE'); // North (Partner)
+    expect(getPlayerRelationship(1, 0)).toBe('OPPONENT'); // East
+    expect(getPlayerRelationship(3, 0)).toBe('OPPONENT'); // West
+  });
+
+  it('correctly identifies teammates and opponents when joined as Seat 1 (East)', () => {
+    // When mySeat is 1 (East):
+    expect(getPlayerRelationship(1, 1)).toBe('YOU');
+    expect(getPlayerRelationship(3, 1)).toBe('TEAMMATE'); // West is partner for East!
+    expect(getPlayerRelationship(0, 1)).toBe('OPPONENT'); // South
+    expect(getPlayerRelationship(2, 1)).toBe('OPPONENT'); // North
   });
 });
 

@@ -1969,14 +1969,16 @@ export function App() {
       </main>
 
       {/* Modals & Dialogs */}
-      {/* 1. Bidding Modal */}
+      {/* 1. Bidding Modal (Opens only when it is Human's turn to call) */}
       <BiddingModal
-        isOpen={round.phase === 'BIDDING'}
+        isOpen={round.phase === 'BIDDING' && round.bidding.currentBidderIndex === mySeatId}
         hand={round.hands[mySeatId]}
         currentBidder={round.bidding.currentBidderIndex}
         highestBid={round.bidding.highestBid}
         highestBidder={round.bidding.highestBidder}
         isHumanTurn={round.bidding.currentBidderIndex === mySeatId}
+        myPlayerId={mySeatId}
+        roomConfig={roomConfig}
         isForcedBid={
           round.bidding.passedPlayers.length === 3 &&
           !round.bidding.passedPlayers.includes(mySeatId) &&

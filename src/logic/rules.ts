@@ -350,6 +350,18 @@ export function getPlayerTeam(playerId: PlayerId): TeamId {
   return playerId === 0 || playerId === 2 ? 0 : 1;
 }
 
+export type PlayerRelationship = 'YOU' | 'TEAMMATE' | 'OPPONENT';
+
+export function getPlayerRelationship(
+  targetPlayerId: PlayerId,
+  myPlayerId: PlayerId = 0
+): PlayerRelationship {
+  if (targetPlayerId === myPlayerId) return 'YOU';
+  return getPlayerTeam(targetPlayerId) === getPlayerTeam(myPlayerId)
+    ? 'TEAMMATE'
+    : 'OPPONENT';
+}
+
 export const PLAYER_CONFIGS: {
   id: PlayerId;
   name: string;

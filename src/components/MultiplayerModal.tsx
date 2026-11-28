@@ -340,12 +340,10 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                   />
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-start gap-2.5 text-xs text-slate-300">
+                <div className="p-3.5 rounded-xl bg-sky-950/40 border border-sky-400/40 flex items-start gap-2.5 text-xs text-sky-200">
                   <Wifi className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
-                    Make sure you and your friends are connected to the{' '}
-                    <strong className="text-white">same Wi-Fi or Mobile Hotspot</strong>. No mobile data
-                    will be consumed during gameplay!
+                    <strong className="text-white">🌐 আন্তর্জাতিক ও গ্লোবাল মাল্টিপ্লেয়ার:</strong> আপনি বিশ্বের যেকোনো প্রান্তে থাকা বন্ধুদের সাথে খেলতে পারবেন। একই ওয়াইফাই, ভিন্ন ওয়াইফাই অথবা মোবাইল ডাটা (4G/5G) — যেকোনো ইন্টারনেট সংযোগেই রুম কোড দিয়ে খেলা যাবে।
                   </p>
                 </div>
 

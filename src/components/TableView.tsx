@@ -9,6 +9,8 @@ import {
   checkMarriageAvailable,
   getCurrentTrickStatus,
   getPlayerTeam,
+  getPlayerRelationship,
+  PlayerRelationship,
 } from '../logic/rules';
 import { CardView } from './CardView';
 import { SUIT_DISPLAY } from './TrumpSelectionModal';
@@ -246,6 +248,8 @@ export const TableView: React.FC<TableViewProps> = ({
       <div className="relative z-10 flex flex-col items-center gap-1 mt-1 shrink-0">
         <PlayerBadge
           playerId={topPlayer}
+          relationship="TEAMMATE"
+          seatRole="North (Partner)"
           isCurrentTurn={round.currentTurn === topPlayer && !isTrickClearing}
           isDealer={round.dealerId === topPlayer}
           cardCount={round.hands[topPlayer].length}
@@ -253,6 +257,13 @@ export const TableView: React.FC<TableViewProps> = ({
           roundScore={round.roundScore}
           playerName={getPlayerDisplayName(topPlayer, playerName, roomConfig?.players)}
           isHuman={!!roomConfig?.players[topPlayer]}
+          biddingPhase={round.phase === 'BIDDING'}
+          biddingStatus={{
+            isCurrentBidder: round.bidding.currentBidderIndex === topPlayer,
+            hasPassed: round.bidding.passedPlayers.includes(topPlayer),
+            highestBid: round.bidding.highestBidder === topPlayer ? round.bidding.highestBid : undefined,
+            isHighestBidder: round.bidding.highestBidder === topPlayer,
+          }}
         />
         {/* Top Hand (Face Down) */}
         <div className="flex -space-x-6 sm:-space-x-8 py-0.5">
@@ -268,6 +279,8 @@ export const TableView: React.FC<TableViewProps> = ({
         <div className="flex flex-col items-center gap-1 shrink-0">
           <PlayerBadge
             playerId={leftPlayer}
+            relationship="OPPONENT"
+            seatRole="West (Opponent)"
             isCurrentTurn={round.currentTurn === leftPlayer && !isTrickClearing}
             isDealer={round.dealerId === leftPlayer}
             cardCount={round.hands[leftPlayer].length}
@@ -275,6 +288,13 @@ export const TableView: React.FC<TableViewProps> = ({
             roundScore={round.roundScore}
             playerName={getPlayerDisplayName(leftPlayer, playerName, roomConfig?.players)}
             isHuman={!!roomConfig?.players[leftPlayer]}
+            biddingPhase={round.phase === 'BIDDING'}
+            biddingStatus={{
+              isCurrentBidder: round.bidding.currentBidderIndex === leftPlayer,
+              hasPassed: round.bidding.passedPlayers.includes(leftPlayer),
+              highestBid: round.bidding.highestBidder === leftPlayer ? round.bidding.highestBid : undefined,
+              isHighestBidder: round.bidding.highestBidder === leftPlayer,
+            }}
           />
           <div className="flex flex-col -space-y-11 sm:-space-y-13 py-0.5">
             {round.hands[leftPlayer].map((c, idx) => (
@@ -284,108 +304,256 @@ export const TableView: React.FC<TableViewProps> = ({
         </div>
 
         {/* CENTER TRICK / PIT ARENA */}
-        <div className="relative w-72 h-60 sm:w-96 sm:h-72 md:w-[460px] md:h-[340px] rounded-3xl bg-emerald-950/45 border-2 border-emerald-400/20 backdrop-blur-xs flex items-center justify-center shadow-inner my-auto">
-          {/* Center logo */}
-          <div className="absolute flex flex-col items-center justify-center opacity-15 pointer-events-none">
-            <span className="text-3xl font-serif font-black text-amber-300">29</span>
-            <span className="text-[9px] tracking-widest uppercase font-mono text-emerald-200">
-              PIT {round.currentTrick.trickNumber}/8
-            </span>
-          </div>
+        <div className="relative w-72 h-60 sm:w-96 sm:h-72 md:w-[460px] md:h-[340px] rounded-3xl bg-emerald-950/45 border-2 border-emerald-400/20 backdrop-blur-xs flex items-center justify-center shadow-inner my-auto overflow-hidden">
+          {/* Bidding Phase: Live Calling Arena & Seating Map */}
+          {round.phase === 'BIDDING' ? (
+            <div className="absolute inset-2 flex flex-col items-center justify-between p-2.5 sm:p-3 text-center animate-in fade-in zoom-in-95 duration-200">
+              {/* Header */}
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-black uppercase tracking-wider">
+                  📢 Calling Phase (ডাক পর্ব)
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono">16 - 28 Pts</span>
+              </div>
 
-          {/* Status Banner when all 4 cards played (Trick clearing pause) */}
-          {isTrickClearing && liveWinnerInfo ? (
-            <div className="absolute -bottom-4.5 z-30 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-xs shadow-xl flex items-center gap-2 animate-bounce border border-yellow-200">
-              <Trophy className="w-3.5 h-3.5" />
-              <span>
-                {liveWinnerInfo.name} won Pit #{round.currentTrick.trickNumber} (+{liveStatus.points} pts)!
-              </span>
-              <button
-                type="button"
-                onClick={onSkipTrickDelay}
-                title="Skip wait"
-                className="ml-1 px-1.5 py-0.2 bg-slate-950/20 hover:bg-slate-950/40 rounded text-[9px] uppercase font-bold flex items-center gap-0.5"
-              >
-                Next <FastForward className="w-2.5 h-2.5" />
-              </button>
-            </div>
-          ) : liveWinnerInfo ? (
-            /* Live Pit Leader Banner */
-            <div className="absolute -bottom-3.5 z-20 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-amber-400/60 shadow-md flex items-center gap-1.5 animate-in fade-in">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
-              <span className="text-[10px] font-bold text-slate-300">
-                Winning Pit: <strong className={liveWinnerTeam === 0 ? 'text-sky-300' : 'text-rose-300'}>
-                  {liveWinnerInfo.name.split(' ')[0]}
-                </strong>{' '}
-                ({liveStatus.winningCard?.rank}
-                {liveStatus.winningCard && SUIT_DISPLAY[liveStatus.winningCard.suit].symbol})
-              </span>
-            </div>
-          ) : null}
+              {/* Center Call Status */}
+              <div className="my-auto flex flex-col items-center gap-1.5 w-full max-w-xs">
+                {round.bidding.highestBid > 0 && round.bidding.highestBidder !== null ? (
+                  (() => {
+                    const highestBidderRel = getPlayerRelationship(round.bidding.highestBidder, myPlayerId);
+                    const highestBidderName = getPlayerDisplayName(round.bidding.highestBidder, playerName, roomConfig?.players);
 
-          {/* Cards on table for current pit (Rotated relative to bottomPlayer) */}
-          {/* Top Card (Played by Top Player) */}
-          {trickCardsByPlayer.has(topPlayer) && (
-            <div className="absolute top-8 sm:top-7 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
-              <CardView
-                card={trickCardsByPlayer.get(topPlayer)!}
-                size="md"
-                activeMode={effectiveMode}
-                showPowerRank={trumpRevealed}
-                isWinning={liveStatus.winningPlayerId === topPlayer}
-              />
-              <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
-                {getPlayerDisplayName(topPlayer, playerName, roomConfig?.players)}
-              </span>
-            </div>
-          )}
+                    return (
+                      <div
+                        className={`w-full py-2 px-3 rounded-2xl border shadow-xl flex flex-col items-center gap-0.5 ${
+                          highestBidderRel === 'YOU'
+                            ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-emerald-500/20'
+                            : highestBidderRel === 'TEAMMATE'
+                            ? 'bg-sky-950/90 border-sky-400 text-sky-200 shadow-sky-500/20'
+                            : 'bg-rose-950/90 border-rose-400 text-rose-200 shadow-rose-500/20'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
+                          <span>{highestBidderRel === 'OPPONENT' ? '⚠️' : '🏆'}</span>
+                          <span>Current High Call</span>
+                        </div>
+                        <div className="text-xl sm:text-2xl font-black font-serif text-white">
+                          {round.bidding.highestBid} Points
+                        </div>
+                        <div className="text-[11px] font-bold flex items-center gap-1">
+                          {highestBidderRel === 'YOU' ? (
+                            <span className="text-emerald-300">🤝 You hold the call</span>
+                          ) : highestBidderRel === 'TEAMMATE' ? (
+                            <span className="text-sky-300">🤝 Your Teammate ({highestBidderName})</span>
+                          ) : (
+                            <span className="text-rose-300">⚔️ Opponent ({highestBidderName})</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div className="w-full py-2 px-3 rounded-2xl bg-slate-950/80 border border-amber-500/40 text-center shadow-lg">
+                    <span className="text-xs font-bold text-amber-300 block">🎯 Opening Call</span>
+                    <span className="text-lg font-black text-white">Minimum 16 Points</span>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">First 4 cards dealt • Choose to Call or Pass</span>
+                  </div>
+                )}
 
-          {/* Bottom Card (Played by You - Bottom Player) */}
-          {trickCardsByPlayer.has(bottomPlayer) && (
-            <div className="absolute bottom-2 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
-              <span className="text-center text-[9px] text-slate-300 font-bold leading-none mb-0.5">
-                {getPlayerDisplayName(bottomPlayer, playerName, roomConfig?.players)}
-              </span>
-              <CardView
-                card={trickCardsByPlayer.get(bottomPlayer)!}
-                size="md"
-                activeMode={effectiveMode}
-                showPowerRank={trumpRevealed}
-                isWinning={liveStatus.winningPlayerId === bottomPlayer}
-              />
-            </div>
-          )}
+                {/* 4-Seats Mini Bidding Status Grid */}
+                <div className="grid grid-cols-2 gap-1.5 w-full text-[10px]">
+                  {/* Top: Partner */}
+                  <div className="px-2 py-1 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+                    <span className="text-sky-300 font-bold truncate">🤝 Partner (N):</span>
+                    <span className="font-mono text-slate-200 shrink-0">
+                      {round.bidding.passedPlayers.includes(topPlayer)
+                        ? '❌ Pass'
+                        : round.bidding.highestBidder === topPlayer
+                        ? `🏆 ${round.bidding.highestBid}`
+                        : round.bidding.currentBidderIndex === topPlayer
+                        ? '📢 Call...'
+                        : 'Waiting'}
+                    </span>
+                  </div>
 
-          {/* Left Card (Played by Left Player) */}
-          {trickCardsByPlayer.has(leftPlayer) && (
-            <div className="absolute left-3 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
-              <CardView
-                card={trickCardsByPlayer.get(leftPlayer)!}
-                size="md"
-                activeMode={effectiveMode}
-                showPowerRank={trumpRevealed}
-                isWinning={liveStatus.winningPlayerId === leftPlayer}
-              />
-              <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
-                {getPlayerDisplayName(leftPlayer, playerName, roomConfig?.players)}
-              </span>
-            </div>
-          )}
+                  {/* Bottom: You */}
+                  <div className="px-2 py-1 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+                    <span className="text-emerald-300 font-bold truncate">🤝 You (S):</span>
+                    <span className="font-mono text-slate-200 shrink-0">
+                      {round.bidding.passedPlayers.includes(bottomPlayer)
+                        ? '❌ Pass'
+                        : round.bidding.highestBidder === bottomPlayer
+                        ? `🏆 ${round.bidding.highestBid}`
+                        : round.bidding.currentBidderIndex === bottomPlayer
+                        ? '👉 Your Turn'
+                        : 'Waiting'}
+                    </span>
+                  </div>
 
-          {/* Right Card (Played by Right Player) */}
-          {trickCardsByPlayer.has(rightPlayer) && (
-            <div className="absolute right-3 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
-              <CardView
-                card={trickCardsByPlayer.get(rightPlayer)!}
-                size="md"
-                activeMode={effectiveMode}
-                showPowerRank={trumpRevealed}
-                isWinning={liveStatus.winningPlayerId === rightPlayer}
-              />
-              <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
-                {getPlayerDisplayName(rightPlayer, playerName, roomConfig?.players)}
-              </span>
+                  {/* Left: Opponent */}
+                  <div className="px-2 py-1 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+                    <span className="text-rose-300 font-bold truncate">⚔️ Opponent (W):</span>
+                    <span className="font-mono text-slate-200 shrink-0">
+                      {round.bidding.passedPlayers.includes(leftPlayer)
+                        ? '❌ Pass'
+                        : round.bidding.highestBidder === leftPlayer
+                        ? `🏆 ${round.bidding.highestBid}`
+                        : round.bidding.currentBidderIndex === leftPlayer
+                        ? '📢 Call...'
+                        : 'Waiting'}
+                    </span>
+                  </div>
+
+                  {/* Right: Opponent */}
+                  <div className="px-2 py-1 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+                    <span className="text-rose-300 font-bold truncate">⚔️ Opponent (E):</span>
+                    <span className="font-mono text-slate-200 shrink-0">
+                      {round.bidding.passedPlayers.includes(rightPlayer)
+                        ? '❌ Pass'
+                        : round.bidding.highestBidder === rightPlayer
+                        ? `🏆 ${round.bidding.highestBid}`
+                        : round.bidding.currentBidderIndex === rightPlayer
+                        ? '📢 Call...'
+                        : 'Waiting'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Turn Banner */}
+              <div className="w-full">
+                {round.bidding.currentBidderIndex === myPlayerId ? (
+                  <div className="px-3 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-xs shadow animate-pulse flex items-center justify-center gap-1.5">
+                    <span>👉 Your turn to Call or Pass!</span>
+                  </div>
+                ) : (
+                  <div className="px-3 py-1 rounded-full bg-slate-900/90 border border-amber-400/50 text-slate-200 font-bold text-[11px] shadow flex items-center justify-center gap-1.5">
+                    <div className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                    <span>
+                      Waiting for{' '}
+                      <strong
+                        className={
+                          getPlayerRelationship(round.bidding.currentBidderIndex, myPlayerId) === 'TEAMMATE'
+                            ? 'text-sky-300'
+                            : 'text-rose-300'
+                        }
+                      >
+                        {getPlayerRelationship(round.bidding.currentBidderIndex, myPlayerId) === 'TEAMMATE'
+                          ? '🤝 Teammate'
+                          : '⚔️ Opponent'}{' '}
+                        ({getPlayerDisplayName(round.bidding.currentBidderIndex, playerName, roomConfig?.players)})
+                      </strong>{' '}
+                      to call...
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
+          ) : (
+            <>
+              {/* Center logo */}
+              <div className="absolute flex flex-col items-center justify-center opacity-15 pointer-events-none">
+                <span className="text-3xl font-serif font-black text-amber-300">29</span>
+                <span className="text-[9px] tracking-widest uppercase font-mono text-emerald-200">
+                  PIT {round.currentTrick.trickNumber}/8
+                </span>
+              </div>
+
+              {/* Status Banner when all 4 cards played (Trick clearing pause) */}
+              {isTrickClearing && liveWinnerInfo ? (
+                <div className="absolute -bottom-4.5 z-30 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-xs shadow-xl flex items-center gap-2 animate-bounce border border-yellow-200">
+                  <Trophy className="w-3.5 h-3.5" />
+                  <span>
+                    {liveWinnerInfo.name} won Pit #{round.currentTrick.trickNumber} (+{liveStatus.points} pts)!
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onSkipTrickDelay}
+                    title="Skip wait"
+                    className="ml-1 px-1.5 py-0.2 bg-slate-950/20 hover:bg-slate-950/40 rounded text-[9px] uppercase font-bold flex items-center gap-0.5"
+                  >
+                    Next <FastForward className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+              ) : liveWinnerInfo ? (
+                /* Live Pit Leader Banner */
+                <div className="absolute -bottom-3.5 z-20 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-amber-400/60 shadow-md flex items-center gap-1.5 animate-in fade-in">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+                  <span className="text-[10px] font-bold text-slate-300">
+                    Winning Pit: <strong className={liveWinnerTeam === 0 ? 'text-sky-300' : 'text-rose-300'}>
+                      {liveWinnerInfo.name.split(' ')[0]}
+                    </strong>{' '}
+                    ({liveStatus.winningCard?.rank}
+                    {liveStatus.winningCard && SUIT_DISPLAY[liveStatus.winningCard.suit].symbol})
+                  </span>
+                </div>
+              ) : null}
+
+              {/* Cards on table for current pit (Rotated relative to bottomPlayer) */}
+              {/* Top Card (Played by Top Player) */}
+              {trickCardsByPlayer.has(topPlayer) && (
+                <div className="absolute top-8 sm:top-7 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
+                  <CardView
+                    card={trickCardsByPlayer.get(topPlayer)!}
+                    size="md"
+                    activeMode={effectiveMode}
+                    showPowerRank={trumpRevealed}
+                    isWinning={liveStatus.winningPlayerId === topPlayer}
+                  />
+                  <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
+                    {getPlayerDisplayName(topPlayer, playerName, roomConfig?.players)}
+                  </span>
+                </div>
+              )}
+
+              {/* Bottom Card (Played by You - Bottom Player) */}
+              {trickCardsByPlayer.has(bottomPlayer) && (
+                <div className="absolute bottom-2 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
+                  <span className="text-center text-[9px] text-slate-300 font-bold leading-none mb-0.5">
+                    {getPlayerDisplayName(bottomPlayer, playerName, roomConfig?.players)}
+                  </span>
+                  <CardView
+                    card={trickCardsByPlayer.get(bottomPlayer)!}
+                    size="md"
+                    activeMode={effectiveMode}
+                    showPowerRank={trumpRevealed}
+                    isWinning={liveStatus.winningPlayerId === bottomPlayer}
+                  />
+                </div>
+              )}
+
+              {/* Left Card (Played by Left Player) */}
+              {trickCardsByPlayer.has(leftPlayer) && (
+                <div className="absolute left-3 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
+                  <CardView
+                    card={trickCardsByPlayer.get(leftPlayer)!}
+                    size="md"
+                    activeMode={effectiveMode}
+                    showPowerRank={trumpRevealed}
+                    isWinning={liveStatus.winningPlayerId === leftPlayer}
+                  />
+                  <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
+                    {getPlayerDisplayName(leftPlayer, playerName, roomConfig?.players)}
+                  </span>
+                </div>
+              )}
+
+              {/* Right Card (Played by Right Player) */}
+              {trickCardsByPlayer.has(rightPlayer) && (
+                <div className="absolute right-3 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center">
+                  <CardView
+                    card={trickCardsByPlayer.get(rightPlayer)!}
+                    size="md"
+                    activeMode={effectiveMode}
+                    showPowerRank={trumpRevealed}
+                    isWinning={liveStatus.winningPlayerId === rightPlayer}
+                  />
+                  <span className="text-center text-[9px] text-slate-300 font-bold leading-none mt-0.5">
+                    {getPlayerDisplayName(rightPlayer, playerName, roomConfig?.players)}
+                  </span>
+                </div>
+              )}
+            </>
           )}
 
         </div>
@@ -394,6 +562,8 @@ export const TableView: React.FC<TableViewProps> = ({
         <div className="flex flex-col items-center gap-1 shrink-0">
           <PlayerBadge
             playerId={rightPlayer}
+            relationship="OPPONENT"
+            seatRole="East (Opponent)"
             isCurrentTurn={round.currentTurn === rightPlayer && !isTrickClearing}
             isDealer={round.dealerId === rightPlayer}
             cardCount={round.hands[rightPlayer].length}
@@ -401,6 +571,13 @@ export const TableView: React.FC<TableViewProps> = ({
             roundScore={round.roundScore}
             playerName={getPlayerDisplayName(rightPlayer, playerName, roomConfig?.players)}
             isHuman={!!roomConfig?.players[rightPlayer]}
+            biddingPhase={round.phase === 'BIDDING'}
+            biddingStatus={{
+              isCurrentBidder: round.bidding.currentBidderIndex === rightPlayer,
+              hasPassed: round.bidding.passedPlayers.includes(rightPlayer),
+              highestBid: round.bidding.highestBidder === rightPlayer ? round.bidding.highestBid : undefined,
+              isHighestBidder: round.bidding.highestBidder === rightPlayer,
+            }}
           />
           <div className="flex flex-col -space-y-11 sm:-space-y-13 py-0.5">
             {round.hands[rightPlayer].map((c, idx) => (
@@ -542,6 +719,8 @@ export const TableView: React.FC<TableViewProps> = ({
         {/* Bottom Player Badge */}
         <PlayerBadge
           playerId={bottomPlayer}
+          relationship="YOU"
+          seatRole="South (You)"
           isCurrentTurn={round.currentTurn === bottomPlayer && !isTrickClearing}
           isDealer={round.dealerId === bottomPlayer}
           cardCount={myHand.length}
@@ -549,6 +728,13 @@ export const TableView: React.FC<TableViewProps> = ({
           isHuman={true}
           roundScore={round.roundScore}
           playerName={getPlayerDisplayName(bottomPlayer, playerName, roomConfig?.players)}
+          biddingPhase={round.phase === 'BIDDING'}
+          biddingStatus={{
+            isCurrentBidder: round.bidding.currentBidderIndex === bottomPlayer,
+            hasPassed: round.bidding.passedPlayers.includes(bottomPlayer),
+            highestBid: round.bidding.highestBidder === bottomPlayer ? round.bidding.highestBid : undefined,
+            isHighestBidder: round.bidding.highestBidder === bottomPlayer,
+          }}
         />
       </div>
 
@@ -567,6 +753,8 @@ export const TableView: React.FC<TableViewProps> = ({
 
 interface PlayerBadgeProps {
   playerId: PlayerId;
+  relationship: PlayerRelationship;
+  seatRole?: string;
   isCurrentTurn: boolean;
   isDealer: boolean;
   cardCount: number;
@@ -574,19 +762,29 @@ interface PlayerBadgeProps {
   isHuman?: boolean;
   playerName?: string;
   roundScore?: RoundState['roundScore'];
+  biddingPhase?: boolean;
+  biddingStatus?: {
+    isCurrentBidder: boolean;
+    hasPassed: boolean;
+    highestBid?: number;
+    isHighestBidder: boolean;
+  };
 }
 
 const PlayerBadge: React.FC<PlayerBadgeProps> = ({
   playerId,
+  relationship,
+  seatRole,
   isCurrentTurn,
   isDealer,
   bidderId,
   isHuman = false,
   playerName,
+  biddingPhase = false,
+  biddingStatus,
 }) => {
   const info = PLAYER_CONFIGS[playerId];
   const displayName = playerName || info.name;
-  const isTeam0 = info.team === 0;
   const isBidder = bidderId === playerId;
 
   return (
@@ -594,15 +792,21 @@ const PlayerBadge: React.FC<PlayerBadgeProps> = ({
       className={`
         px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-all shadow-md shrink-0
         ${
-          isCurrentTurn
+          biddingPhase && biddingStatus?.isCurrentBidder
+            ? 'ring-2 ring-amber-400 bg-slate-900 shadow-[0_0_15px_rgba(251,191,36,0.6)] scale-105 animate-pulse'
+            : isCurrentTurn
             ? 'ring-2 ring-amber-400 bg-slate-900 shadow-[0_0_12px_rgba(251,191,36,0.5)] scale-102'
-            : 'bg-slate-950/80 border border-slate-800'
+            : 'bg-slate-950/85 border border-slate-800'
         }
       `}
     >
       <div
         className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
-          isTeam0 ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40' : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
+          relationship === 'YOU'
+            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+            : relationship === 'TEAMMATE'
+            ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
+            : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
         }`}
       >
         {isHuman ? <User className="w-2.5 h-2.5" /> : <Bot className="w-2.5 h-2.5" />}
@@ -610,6 +814,22 @@ const PlayerBadge: React.FC<PlayerBadgeProps> = ({
 
       <div className="flex items-center gap-1 leading-none">
         <span className="text-xs font-bold text-slate-100">{displayName}</span>
+
+        {/* Role Badge: You / Teammate / Opponent */}
+        {relationship === 'YOU' ? (
+          <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[8px] font-black">
+            You
+          </span>
+        ) : relationship === 'TEAMMATE' ? (
+          <span className="px-1.5 py-0.2 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 text-[8px] font-black">
+            Teammate
+          </span>
+        ) : (
+          <span className="px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30 text-[8px] font-black">
+            Opponent
+          </span>
+        )}
+
         {isDealer && (
           <span
             className="w-3.5 h-3.5 rounded-full bg-amber-500 text-slate-950 text-[8px] font-black flex items-center justify-center leading-none"
@@ -618,7 +838,29 @@ const PlayerBadge: React.FC<PlayerBadgeProps> = ({
             D
           </span>
         )}
-        {isBidder && (
+
+        {/* Bidding status pills during bidding */}
+        {biddingPhase && biddingStatus && (
+          <>
+            {biddingStatus.isCurrentBidder && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[7px] font-black animate-bounce">
+                CALLING
+              </span>
+            )}
+            {biddingStatus.isHighestBidder && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-400/25 text-amber-300 border border-amber-400/50 text-[7px] font-black">
+                {biddingStatus.highestBid}p
+              </span>
+            )}
+            {biddingStatus.hasPassed && (
+              <span className="px-1 py-0.2 rounded-full bg-slate-800 text-slate-400 text-[7px] font-bold">
+                Pass
+              </span>
+            )}
+          </>
+        )}
+
+        {!biddingPhase && isBidder && (
           <span
             className="px-1 py-0.2 bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[7px] font-black rounded"
             title="Highest Bidder"

@@ -139,7 +139,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <Users className="w-6 h-6" />
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[10px] font-extrabold text-sky-300 uppercase tracking-wider flex items-center gap-1">
-                  <Wifi className="w-3 h-3" /> Hotspot / Wi-Fi
+                  <Wifi className="w-3 h-3" /> Global &amp; Online
                 </span>
               </div>
 
@@ -147,7 +147,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 Play with Friends
               </h2>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                ৪ জন বন্ধু মিলে একই হটস্পট বা ওয়াইফাই-তে রুম কোড ও QR কোড দিয়ে যুক্ত হয়ে খেলুন।
+                দেশ বা বিদেশের যেকোনো প্রান্ত থেকে ৪ জন বন্ধু মিলে রুম কোড বা লিঙ্কের মাধ্যমে যুক্ত হয়ে খেলুন।
               </p>
 
               <div className="mt-4 flex flex-col gap-1 text-[11px] text-slate-300 font-medium">
