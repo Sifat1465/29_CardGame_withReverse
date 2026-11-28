@@ -45,7 +45,18 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
   if (!isOpen || secondBatchCards.length === 0) return null;
 
   const inspectedCard = secondBatchCards.find((c) => c.id === inspectedCardId) || null;
-  const isPointCard = inspectedCard ? inspectedCard.points > 0 : false;
+  const other7Cards = inspectedCard
+    ? [
+        ...firstHandCards,
+        ...secondBatchCards.filter((c) => c.id !== inspectedCard.id),
+      ]
+    : [];
+
+  const trumpSuit = inspectedCard ? inspectedCard.suit : null;
+  // Rule: In the other 7 cards, does the bidder have ANY point card (J, 9, 10, A) in the chosen TRUMP SUIT?
+  const hasTrumpPointCardInOther7 = inspectedCard
+    ? other7Cards.some((c) => c.suit === trumpSuit && c.points > 0)
+    : false;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
@@ -174,7 +185,7 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                 </span>
                 <span
                   className={`text-base font-black ${
-                    isPointCard ? 'text-emerald-400' : 'text-amber-400'
+                    inspectedCard.points > 0 ? 'text-emerald-400' : 'text-amber-400'
                   }`}
                 >
                   {inspectedCard.points > 0 ? `${inspectedCard.points} Points` : '0 Points'}
@@ -216,14 +227,14 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
               </div>
             </div>
 
-            {/* Point Card vs Zero-Point Rule Banner & Buttons */}
-            {isPointCard ? (
-              /* Case 1: Point Card (J, 9, A, 10) -> Game must continue! */
+            {/* Point Card vs Zero-Point in Trump Suit Rule Banner & Buttons */}
+            {hasTrumpPointCardInOther7 ? (
+              /* Case 1: Trump Suit Point Card in other 7 cards -> Game must continue! */
               <div className="flex flex-col gap-2">
                 <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
                   <span>
-                    <strong>Point Card ({inspectedCard.points}p)!</strong> ট্রাম্প কনফার্ম করলে সব কার্ড ডিল হবে।
+                    <strong>ট্রাম্প স্যুটে পয়েন্ট কার্ড আছে!</strong> আপনার বাকি ৭টি কার্ডে {SUIT_DISPLAY[trumpSuit!].name} ({SUIT_DISPLAY[trumpSuit!].symbol}) স্যুটের পয়েন্ট কার্ড (J, 9, 10, বা A) রয়েছে — খেলা চলবে!
                   </span>
                 </div>
 
@@ -232,20 +243,19 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                   onClick={() => onConfirm(inspectedCard, selectedMode)}
                   className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>Confirm Trump &amp; Deal All Cards</span>
+                  <span>Confirm Trump &amp; Start Play ({selectedMode === 'REVERSE' ? "Reverse '2'" : "Forward '3'"})</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              /* Case 2: Zero-Point Card (K, Q, 8, 7) -> Bidder can choose to Continue OR Cancel! */
+              /* Case 2: No point cards of Trump Suit in other 7 cards -> Bidder can choose to Play OR Cancel Round! */
               <div className="flex flex-col gap-2.5">
                 <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
                   <div className="leading-tight">
-                    <strong>Zero-Point Card (0 pts)!</strong>
+                    <strong>বাকি ৭টি কার্ডে {SUIT_DISPLAY[trumpSuit!].name} এর কোনো পয়েন্ট নেই!</strong>
                     <p className="text-[11px] text-slate-300 mt-0.5">
-                      যেহেতু কার্ডটিতে কোনো পয়েন্ট নেই, আপনি চাইলে এই ট্রাম্প নিয়ে খেলতে পারেন অথবা{' '}
-                      <strong className="text-amber-300">খেলা বাতিল (Cancel Round)</strong> করতে পারেন!
+                      ৭ম কার্ডে পয়েন্ট থাকলেও বাকি ৭টি কার্ডে {SUIT_DISPLAY[trumpSuit!].name} স্যুটের কোনো পয়েন্ট কার্ড (J, 9, 10, A) নেই। নিয়ম অনুযায়ী আপনি চাইলে খেলা চালিয়ে যেতে পারেন অথবা <strong className="text-amber-300">খেলা বাতিল (Cancel Round)</strong> করতে পারেন!
                     </p>
                   </div>
                 </div>
@@ -256,7 +266,7 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                     onClick={() => onConfirm(inspectedCard, selectedMode)}
                     className="py-3 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs rounded-xl border border-slate-700 transition cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    <span>Play &amp; Deal All Cards</span>
+                    <span>Play &amp; Start Match</span>
                   </button>
 
                   <button

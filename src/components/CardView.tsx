@@ -37,8 +37,8 @@ const SIZE_CLASSES = {
   xs: 'w-11 h-16 text-[10px] rounded-md shadow-xs',
   sm: 'w-13 h-19 text-xs rounded-md shadow-md',
   md: 'w-14 h-21 sm:w-16 sm:h-24 text-xs rounded-lg shadow-md',
-  lg: 'w-20 h-29 sm:w-24 sm:h-36 md:w-28 md:h-40 text-sm rounded-xl shadow-2xl',
-  xl: 'w-26 h-38 sm:w-30 sm:h-44 text-base rounded-2xl shadow-2xl',
+  lg: 'w-16 h-24 sm:w-22 sm:h-32 md:w-26 md:h-38 text-xs sm:text-sm rounded-xl shadow-2xl',
+  xl: 'w-24 h-35 sm:w-28 sm:h-42 text-base rounded-2xl shadow-2xl',
 };
 
 export const CardView: React.FC<CardViewProps> = ({

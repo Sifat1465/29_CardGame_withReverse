@@ -36,10 +36,10 @@ export const SeventhCardZeroPointsModal: React.FC<SeventhCardZeroPointsModalProp
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black font-serif text-white">
-                ৭ম কার্ড রুল: বাকি ৭টি কার্ডে ০ পয়েন্ট!
+                ৭ম কার্ড রুল: বাকি ৭টি কার্ডে ট্রাম্পের কোনো পয়েন্ট নেই!
               </h2>
               <p className="text-xs text-rose-300/80">
-                Bid: {highestBid} Points • Zero Point Cards in Remaining 7 Cards
+                Bid: {highestBid} Points • No {SUIT_DISPLAY[trumpCard.suit].name} Point Cards in Other 7 Cards
               </p>
             </div>
           </div>
@@ -76,10 +76,10 @@ export const SeventhCardZeroPointsModal: React.FC<SeventhCardZeroPointsModalProp
         <div>
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-              🃏 বাকি ৭টি কার্ড (বাকি কার্ডে মোট ০ পয়েন্ট):
+              🃏 বাকি ৭টি কার্ড:
             </span>
             <span className="text-[10px] font-mono text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/30">
-              0 Points (No J, 9, A, 10)
+              No J, 9, A, 10 of {SUIT_DISPLAY[trumpCard.suit].name}
             </span>
           </div>
 
@@ -98,7 +98,7 @@ export const SeventhCardZeroPointsModal: React.FC<SeventhCardZeroPointsModalProp
             <span>⚠️ ২৯ কার্ড গেম অফিশিয়াল রুল:</span>
           </div>
           <p className="text-[11px] text-slate-200">
-            যেহেতু ট্রাম্প কার্ড ছাড়া আপনার বাকি ৭টি কার্ডের একটিতেও কোনো পয়েন্ট কার্ড (<strong>J, 9, A, 10</strong>) নেই, তাই নিয়ম অনুযায়ী আপনি চাইলে এই রাউন্ডটি <strong>সম্পূর্ণ বাতিল (Cancel Round)</strong> করতে পারেন অথবা এই হাত নিয়েই <strong>খেলা চালিয়ে যেতে</strong> পারেন!
+            যেহেতু ৭ম কার্ডে পয়েন্ট থাকলেও আপনার বাকি ৭টি কার্ডে <strong>{SUIT_DISPLAY[trumpCard.suit].name}</strong> ({SUIT_DISPLAY[trumpCard.suit].symbol}) স্যুটের কোনো পয়েন্ট কার্ড (<strong>J, 9, A, 10</strong>) নেই, তাই নিয়ম অনুযায়ী আপনি চাইলে এই রাউন্ডটি <strong>সম্পূর্ণ বাতিল (Cancel Round)</strong> করতে পারেন অথবা এই হাত নিয়েই <strong>খেলা চালিয়ে যেতে</strong> পারেন!
           </p>
         </div>
 

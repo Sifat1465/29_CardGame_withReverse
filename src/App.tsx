@@ -147,6 +147,17 @@ export function App() {
   const hostManagerRef = useRef<HostNetworkManager | null>(null);
   const clientManagerRef = useRef<ClientNetworkManager | null>(null);
   const roomConfigRef = useRef<RoomConfig | null>(null);
+  const roundRef = useRef<RoundState>(round);
+  const isTrickClearingRef = useRef<boolean>(isTrickClearing);
+  const onClientActionRef = useRef<(conn: any, action: ClientAction) => void>(() => {});
+
+  useEffect(() => {
+    roundRef.current = round;
+  }, [round]);
+
+  useEffect(() => {
+    isTrickClearingRef.current = isTrickClearing;
+  }, [isTrickClearing]);
 
   // Check if URL contains ?room=CODE
   useEffect(() => {
@@ -529,6 +540,7 @@ export function App() {
             }
 
             const botMode: GameMode = 'FORWARD';
+            const firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
             return {
               ...prev,
               trumpSelectionMode: 'SEVENTH_CARD',
@@ -537,11 +549,18 @@ export function App() {
               indicatorCard: inspectedCard,
               seventhCard: inspectedCard,
               hands: fullHands,
-              phase: 'DOUBLING',
+              phase: 'TRICK_PLAY',
+              currentTurn: firstLeader,
+              currentTrick: {
+                trickNumber: 1,
+                leadPlayerId: firstLeader,
+                cards: [],
+                points: 0,
+              },
               logs: [
                 ...prev.logs,
                 `${PLAYER_CONFIGS[prev.highestBidder!].name} secretly set 7th Card Trump (${botMode} mode).`,
-                'Remaining 4 cards dealt. Hands organized and ready.',
+                'Remaining 4 cards dealt. Hands organized and ready for Trick 1.',
               ],
             };
           }
@@ -600,9 +619,10 @@ export function App() {
         const newLogs = [
           ...prev.logs,
           `${PLAYER_CONFIGS[prev.highestBidder!].name} secretly set Trump Mode: ${modeDesc}.`,
-          'Remaining 4 cards dealt. Hands organized and ready.',
+          'Remaining 4 cards dealt. Hands organized and ready for Trick 1.',
         ];
 
+        const firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
         return {
           ...prev,
           trumpSelectionMode: selectionMode,
@@ -612,7 +632,14 @@ export function App() {
           jokerRank,
           seventhCard: null,
           hands: fullHands,
-          phase: 'DOUBLING',
+          phase: 'TRICK_PLAY',
+          currentTurn: firstLeader,
+          currentTrick: {
+            trickNumber: 1,
+            leadPlayerId: firstLeader,
+            cards: [],
+            points: 0,
+          },
           logs: newLogs,
         };
       });
@@ -659,12 +686,15 @@ export function App() {
           return true;
         });
 
-        const hasPointCardInOther7 = other7Cards.some((c) => c.points > 0);
+        // Rule: In the other 7 cards, does the bidder have ANY point card (J, 9, A, 10) in the TRUMP SUIT?
+        const trumpSuit = chosenCard.suit;
+        const hasTrumpPointCardInOther7 = other7Cards.some(
+          (c) => c.suit === trumpSuit && c.points > 0
+        );
 
-        // Rule: If the other 7 cards have NO point cards (sum of points = 0, no J, 9, A, 10)
-        if (!hasPointCardInOther7) {
+        if (!hasTrumpPointCardInOther7) {
           if (isSeatAI(bidderSeat)) {
-            // Bot automatically cancels the round when remaining 7 cards have 0 points
+            // Bot automatically cancels the round when remaining 7 cards have no trump points
             setTimeout(() => startNewRound(prev.dealerId), 500);
             return {
               ...prev,
@@ -678,7 +708,7 @@ export function App() {
               logs: [
                 ...prev.logs,
                 `${bidderName} set 7th Card Trump (${modeDesc}).`,
-                `⚠️ ${bidderName} has 0 points in the remaining 7 cards and CANCELLED the round (খেলা বাতিল)!`,
+                `⚠️ ${bidderName} has no point cards in ${chosenCard.suit} in the other 7 cards and CANCELLED the round (খেলা বাতিল)!`,
                 'Dealing fresh round with no penalty...',
               ],
             };
@@ -698,15 +728,16 @@ export function App() {
             logs: [
               ...prev.logs,
               `${bidderName} set 7th Card Trump (${modeDesc}). All 8 cards dealt.`,
-              `⚠️ ${bidderName}'s remaining 7 cards have 0 points (No J, 9, A, 10)! Can choose to play or cancel round (খেলা বাতিল).`,
+              `⚠️ ${bidderName}'s remaining 7 cards have no point cards in ${chosenCard.suit} (No J, 9, A, 10)! Can choose to play or cancel round (খেলা বাতিল).`,
             ],
           };
         }
 
+        const firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
         const newLogs = [
           ...prev.logs,
-          `${bidderName} inspected 2nd batch card (${chosenCard.rank} of ${chosenCard.suit}, ${chosenCard.points} pts) and set secret Trump with ${modeDesc}!`,
-          'Remaining 4 cards dealt. All 8 cards are now in hand and ready for Doubling.',
+          `${bidderName} inspected 2nd batch card (${chosenCard.rank} of ${chosenCard.suit}) and set secret Trump with ${modeDesc}!`,
+          'Remaining 4 cards dealt. Hands organized and ready for Trick 1.',
         ];
 
         return {
@@ -718,7 +749,14 @@ export function App() {
           hands: finalHands,
           pendingFullHands: undefined,
           secondBatchCards: undefined,
-          phase: 'DOUBLING',
+          phase: 'TRICK_PLAY',
+          currentTurn: firstLeader,
+          currentTrick: {
+            trickNumber: 1,
+            leadPlayerId: firstLeader,
+            cards: [],
+            points: 0,
+          },
           logs: newLogs,
         };
       });
@@ -741,13 +779,21 @@ export function App() {
       const bidderName =
         roomConfig?.players[bidderSeat]?.name ||
         PLAYER_CONFIGS[bidderSeat].name;
+      const firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
 
       return {
         ...prev,
-        phase: 'DOUBLING',
+        phase: 'TRICK_PLAY',
+        currentTurn: firstLeader,
+        currentTrick: {
+          trickNumber: 1,
+          leadPlayerId: firstLeader,
+          cards: [],
+          points: 0,
+        },
         logs: [
           ...prev.logs,
-          `${bidderName} chose to continue playing despite 0 points in remaining 7 cards! Ready for Doubling.`,
+          `${bidderName} chose to continue playing! Trick play begins.`,
         ],
       };
     });
@@ -1303,21 +1349,24 @@ export function App() {
 
   // Play Card in Trick (Pit) with 1900ms pause for the 4th card!
   const handlePlayCard = useCallback(
-    (card: Card, revealTrumpFirst: boolean = false) => {
-      const playerId = round.currentTurn;
-      if (round.phase !== 'TRICK_PLAY' || isTrickClearing) return;
+    (card: Card, revealTrumpFirst: boolean = false, fromPlayerId?: PlayerId) => {
+      const cur = roundRef.current;
+      const playerId = fromPlayerId !== undefined ? fromPlayerId : cur.currentTurn;
 
-      const hand = round.hands[playerId];
+      if (cur.phase !== 'TRICK_PLAY' || isTrickClearingRef.current) return;
+      if (cur.currentTurn !== playerId) return;
+
+      const hand = cur.hands[playerId];
       const ledSuit =
-        round.currentTrick.cards.length > 0 ? round.currentTrick.cards[0].card.suit : null;
+        cur.currentTrick.cards.length > 0 ? cur.currentTrick.cards[0].card.suit : null;
       const isMandatoryTrump =
-        (round.trumpRevealed || revealTrumpFirst) &&
-        (round.trumpRevealedBy === playerId || revealTrumpFirst) &&
-        round.trumpRevealedInTrick === round.currentTrick.trickNumber &&
-        !round.currentTrick.cards.some((p) => p.playerId === playerId);
+        (cur.trumpRevealed || revealTrumpFirst) &&
+        (cur.trumpRevealedBy === playerId || revealTrumpFirst) &&
+        cur.trumpRevealedInTrick === cur.currentTrick.trickNumber &&
+        !cur.currentTrick.cards.some((p) => p.playerId === playerId);
 
       // Validate legality of card play (mandatory trump on reveal turn, led suit follow)
-      if (!isLegalPlay(card, hand, ledSuit, round.trumpSuit, isMandatoryTrump)) {
+      if (!isLegalPlay(card, hand, ledSuit, cur.trumpSuit, isMandatoryTrump)) {
         return;
       }
 
@@ -1330,7 +1379,7 @@ export function App() {
         return;
       }
 
-      if (revealTrumpFirst && !round.trumpRevealed) {
+      if (revealTrumpFirst && !cur.trumpRevealed) {
         triggerRevealTrumpAndMode(playerId);
       }
 
@@ -1516,6 +1565,107 @@ export function App() {
     startNewRound(nextDealer);
   };
 
+  // Register freshest onClientAction handler on every render (Eliminates stale closures!)
+  onClientActionRef.current = (conn, action) => {
+    if (action.type === 'JOIN_ROOM') {
+      const cur = roomConfigRef.current;
+      if (!cur) return;
+
+      const currentPlayers = { ...cur.players };
+      let assignedSeat: PlayerId | null = null;
+
+      if (action.requestedSeat !== undefined && !currentPlayers[action.requestedSeat]) {
+        assignedSeat = action.requestedSeat;
+      } else {
+        for (const s of [1, 2, 3] as PlayerId[]) {
+          if (!currentPlayers[s]) {
+            assignedSeat = s;
+            break;
+          }
+        }
+      }
+
+      if (assignedSeat === null) {
+        try {
+          conn.send({
+            type: 'ERROR_MSG',
+            message: 'Room is full! All 4 seats are occupied.',
+          });
+        } catch (e) {
+          console.error('Failed to send ERROR_MSG to client:', e);
+        }
+        return;
+      }
+
+      const newPlayer: NetworkPlayer = {
+        id: conn.peer,
+        seatId: assignedSeat,
+        name: action.name || `Player ${assignedSeat + 1}`,
+        isHost: false,
+        isReady: true,
+        connected: true,
+      };
+
+      currentPlayers[assignedSeat] = newPlayer;
+      const updatedConfig: RoomConfig = {
+        ...cur,
+        players: currentPlayers,
+      };
+
+      roomConfigRef.current = updatedConfig;
+      setRoomConfig(updatedConfig);
+
+      try {
+        conn.send({
+          type: 'ROOM_STATE',
+          roomConfig: updatedConfig,
+          assignedSeat,
+        });
+      } catch (e) {
+        console.error('Failed to send ROOM_STATE to connecting peer:', e);
+      }
+
+      try {
+        hostManagerRef.current?.broadcast({
+          type: 'ROOM_STATE',
+          roomConfig: updatedConfig,
+        });
+      } catch (e) {
+        console.error('Failed to broadcast room state:', e);
+      }
+      return;
+    }
+
+    if (action.type === 'BID_ACTION') {
+      handleBidAction(action.playerId, action.action);
+    } else if (action.type === 'SELECT_TRUMP_AND_MODE') {
+      handleSelectTrumpAndMode(
+        action.selectionMode,
+        action.selectedSuit,
+        action.mode,
+        action.indicatorCard
+      );
+    } else if (action.type === 'CONFIRM_SEVENTH_CARD') {
+      handleConfirmSeventhCard(action.chosenCard, action.mode);
+    } else if (action.type === 'CANCEL_ROUND_SEVENTH_CARD') {
+      handleCancelRoundFromSeventhCard();
+    } else if (action.type === 'CONTINUE_FROM_ZERO_POINTS') {
+      handleContinueFromZeroPoints();
+    } else if (action.type === 'CONCEDE_ROUND') {
+      handleConcedeRound();
+    } else if (action.type === 'DOUBLE_ACTION') {
+      handleDoubleAction(action.multiplier);
+    } else if (action.type === 'REVEAL_TRUMP') {
+      triggerRevealTrumpAndMode(action.playerId);
+    } else if (action.type === 'PLAY_CARD') {
+      handlePlayCard(action.card, false, action.playerId);
+    } else if (action.type === 'DECLARE_MARRIAGE') {
+      triggerDeclareMarriage(action.playerId);
+    } else if (action.type === 'NEXT_ROUND') {
+      handleNextRound();
+    }
+  };
+
   // Host Room Handler
   const handleHostRoom = useCallback(
     (name: string) => {
@@ -1561,104 +1711,7 @@ export function App() {
           console.log('Client connected:', conn.peer);
         },
         onClientMessage: (conn, action) => {
-          if (action.type === 'JOIN_ROOM') {
-            const cur = roomConfigRef.current || initialConfig;
-            const currentPlayers = { ...cur.players };
-            let assignedSeat: PlayerId | null = null;
-
-            if (action.requestedSeat !== undefined && !currentPlayers[action.requestedSeat]) {
-              assignedSeat = action.requestedSeat;
-            } else {
-              for (const s of [1, 2, 3] as PlayerId[]) {
-                if (!currentPlayers[s]) {
-                  assignedSeat = s;
-                  break;
-                }
-              }
-            }
-
-            if (assignedSeat === null) {
-              try {
-                conn.send({
-                  type: 'ERROR_MSG',
-                  message: 'Room is full! All 4 seats are occupied.',
-                });
-              } catch (e) {
-                console.error('Failed to send ERROR_MSG to client:', e);
-              }
-              return;
-            }
-
-            const newPlayer: NetworkPlayer = {
-              id: conn.peer,
-              seatId: assignedSeat,
-              name: action.name || `Player ${assignedSeat + 1}`,
-              isHost: false,
-              isReady: true,
-              connected: true,
-            };
-
-            currentPlayers[assignedSeat] = newPlayer;
-            const updatedConfig: RoomConfig = {
-              ...cur,
-              players: currentPlayers,
-            };
-
-            roomConfigRef.current = updatedConfig;
-            setRoomConfig(updatedConfig);
-
-            // Send ROOM_STATE to the connecting peer (they stay in lobby until Host starts match!)
-            try {
-              conn.send({
-                type: 'ROOM_STATE',
-                roomConfig: updatedConfig,
-                assignedSeat,
-              });
-            } catch (e) {
-              console.error('Failed to send ROOM_STATE to connecting peer:', e);
-            }
-
-            // Broadcast ROOM_STATE to all other connected peers so their table updates
-            try {
-              hostManagerRef.current?.broadcast({
-                type: 'ROOM_STATE',
-                roomConfig: updatedConfig,
-              });
-            } catch (e) {
-              console.error('Failed to broadcast room state:', e);
-            }
-
-            return;
-          }
-
-          if (action.type === 'BID_ACTION') {
-            handleBidAction(action.playerId, action.action);
-          } else if (action.type === 'SELECT_TRUMP_AND_MODE') {
-            handleSelectTrumpAndMode(
-              action.selectionMode,
-              action.selectedSuit,
-              action.mode,
-              action.indicatorCard
-            );
-          } else if (action.type === 'CONFIRM_SEVENTH_CARD') {
-            handleConfirmSeventhCard(action.chosenCard, action.mode);
-          } else if (action.type === 'CANCEL_ROUND_SEVENTH_CARD') {
-            handleCancelRoundFromSeventhCard();
-          } else if (action.type === 'CONTINUE_FROM_ZERO_POINTS') {
-            handleContinueFromZeroPoints();
-          } else if (action.type === 'CONCEDE_ROUND') {
-            handleConcedeRound();
-          } else if (action.type === 'DOUBLE_ACTION') {
-            handleDoubleAction(action.multiplier);
-          } else if (action.type === 'REVEAL_TRUMP') {
-            triggerRevealTrumpAndMode(action.playerId);
-          } else if (action.type === 'PLAY_CARD') {
-            handlePlayCard(action.card);
-          } else if (action.type === 'DECLARE_MARRIAGE') {
-            triggerDeclareMarriage(action.playerId);
-          } else if (action.type === 'NEXT_ROUND') {
-            handleNextRound();
-          }
+          onClientActionRef.current(conn, action);
         },
         onClientDisconnected: (conn) => {
           const cur = roomConfigRef.current;
