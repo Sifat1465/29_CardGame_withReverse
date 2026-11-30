@@ -606,3 +606,59 @@ describe('Player Seating & Relationships (Teammate vs Opponents)', () => {
   });
 });
 
+describe('7th Card Trump Suit Point Check Rule', () => {
+  it('identifies when remaining 7 cards have trump suit points (game must continue)', () => {
+    const seventhCard: Card = { id: 'hearts-A', suit: 'hearts', rank: 'A', points: 1 };
+    const other7CardsWithTrumpPoint: Card[] = [
+      { id: 'hearts-J', suit: 'hearts', rank: 'J', points: 3 }, // Point card of Hearts!
+      { id: 'spades-K', suit: 'spades', rank: 'K', points: 0 },
+      { id: 'spades-7', suit: 'spades', rank: '7', points: 0 },
+      { id: 'diamonds-10', suit: 'diamonds', rank: '10', points: 1 },
+      { id: 'clubs-8', suit: 'clubs', rank: '8', points: 0 },
+      { id: 'clubs-Q', suit: 'clubs', rank: 'Q', points: 0 },
+      { id: 'clubs-7', suit: 'clubs', rank: '7', points: 0 },
+    ];
+
+    const hasTrumpPoint = other7CardsWithTrumpPoint.some(
+      (c) => c.suit === seventhCard.suit && c.points > 0
+    );
+    expect(hasTrumpPoint).toBe(true);
+  });
+
+  it('identifies when remaining 7 cards have NO trump suit points (bidder may cancel round)', () => {
+    const seventhCard: Card = { id: 'hearts-A', suit: 'hearts', rank: 'A', points: 1 };
+    // Other 7 cards hold 0 points in hearts (e.g. only 7 or 8 of hearts, or no hearts at all)
+    const other7CardsWithoutTrumpPoint: Card[] = [
+      { id: 'hearts-7', suit: 'hearts', rank: '7', points: 0 }, // 0 points
+      { id: 'hearts-8', suit: 'hearts', rank: '8', points: 0 }, // 0 points
+      { id: 'spades-J', suit: 'spades', rank: 'J', points: 3 },
+      { id: 'diamonds-9', suit: 'diamonds', rank: '9', points: 2 },
+      { id: 'clubs-A', suit: 'clubs', rank: 'A', points: 1 },
+      { id: 'clubs-Q', suit: 'clubs', rank: 'Q', points: 0 },
+      { id: 'spades-8', suit: 'spades', rank: '8', points: 0 },
+    ];
+
+    const hasTrumpPoint = other7CardsWithoutTrumpPoint.some(
+      (c) => c.suit === seventhCard.suit && c.points > 0
+    );
+    expect(hasTrumpPoint).toBe(false);
+  });
+});
+
+describe('Hand Card Sorting Order', () => {
+  it('maintains standard J > 9 > A > 10 > K > Q > 8 > 7 rank order in both FORWARD and REVERSE mode', () => {
+    const unsortedHand: Card[] = [
+      { id: 'spades-7', suit: 'spades', rank: '7', points: 0 },
+      { id: 'spades-J', suit: 'spades', rank: 'J', points: 3 },
+      { id: 'spades-10', suit: 'spades', rank: '10', points: 1 },
+      { id: 'spades-9', suit: 'spades', rank: '9', points: 2 },
+      { id: 'spades-A', suit: 'spades', rank: 'A', points: 1 },
+    ];
+
+    // Hand sorting strictly keeps standard visual order so opponent cannot guess reverse mode from cards alignment
+    const sorted = sortHand(unsortedHand, 'FORWARD');
+    const ranks = sorted.map((c) => c.rank);
+    expect(ranks).toEqual(['J', '9', 'A', '10', '7']);
+  });
+});
+

@@ -60,6 +60,7 @@ export type GamePhase =
   | 'PICK_SEVENTH_CARD'
   | 'SEVENTH_CARD_ZERO_POINTS'
   | 'DEAL_REMAINING_FOUR'
+  | 'ASK_SINGLE_HAND'
   | 'DOUBLING'
   | 'TRICK_PLAY'
   | 'ROUND_OVER'
@@ -122,6 +123,7 @@ export interface RoundState {
   
   isSingleHand?: boolean; // Single Hand challenge: partner sits out; bidder must win all 8 tricks alone (+3/-3 pts)
   singleHandPlayerId?: PlayerId | null;
+  singleHandVotes?: Partial<Record<PlayerId, boolean>>; // votes in ASK_SINGLE_HAND phase (true = declared single hand, false = passed)
 
   trumpRevealed: boolean;
   trumpRevealedBy: PlayerId | null;

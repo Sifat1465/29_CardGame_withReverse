@@ -42,6 +42,7 @@ export type ClientAction =
       isSingleHand?: boolean;
     }
   | { type: 'TOGGLE_SINGLE_HAND'; playerId: PlayerId; isSingleHand: boolean }
+  | { type: 'DECLARE_SINGLE_HAND'; playerId: PlayerId; declare: boolean }
   | { type: 'CANCEL_ROUND_SEVENTH_CARD'; playerId: PlayerId }
   | { type: 'CONTINUE_FROM_ZERO_POINTS'; playerId: PlayerId }
   | { type: 'CONCEDE_ROUND'; playerId: PlayerId }

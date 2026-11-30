@@ -322,14 +322,14 @@ export const TableView: React.FC<TableViewProps> = ({
         </div>
 
         {/* CENTER TRICK / PIT ARENA */}
-        <div className="relative flex-1 min-w-[190px] max-w-[280px] sm:max-w-[380px] md:max-w-[460px] h-48 sm:h-64 md:h-76 rounded-3xl bg-emerald-950/40 border-2 border-emerald-400/20 backdrop-blur-xs flex items-center justify-center shadow-inner my-auto overflow-hidden shrink-0 mx-1 sm:mx-3">
+        <div className="relative flex-1 min-w-[210px] max-w-[340px] sm:max-w-[460px] md:max-w-[560px] h-56 sm:h-72 md:h-84 rounded-3xl bg-emerald-950/40 border-2 border-emerald-400/20 backdrop-blur-xs flex items-center justify-center shadow-inner my-auto overflow-hidden shrink-0 mx-1 sm:mx-3">
           {/* Bidding Phase: Sleek, compact High Call Indicator */}
           {round.phase === 'BIDDING' ? (
             <div className="flex flex-col items-center justify-center p-2 text-center animate-in fade-in">
               {round.bidding.highestBid > 0 && round.bidding.highestBidder !== null ? (
                 <div className="px-3.5 py-1.5 rounded-2xl bg-slate-950/90 border border-amber-400/60 shadow-2xl flex flex-col items-center gap-0.5">
                   <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                    🏆 সর্বোচ্চ ডাক (High Call)
+                    🏆 High Call
                   </span>
                   <span className="text-xl sm:text-2xl font-black font-serif text-white">
                     {round.bidding.highestBid} Points
@@ -491,14 +491,14 @@ export const TableView: React.FC<TableViewProps> = ({
         {isTargetImpossible && onOpenConcedeModal && (
           <div className="flex items-center justify-between gap-2 px-3 py-1 rounded-xl bg-rose-950/85 border border-rose-500/60 text-rose-200 text-xs shadow-md animate-in fade-in max-w-sm">
             <span className="truncate text-[11px]">
-              ⚠️ অপোনেন্ট {opponentPoints}p পেয়েছে, টার্গেট {round.effectiveTarget}p আর সম্ভব নয়!
+              ⚠️ Target impossible! Opponents scored {opponentPoints} pts.
             </span>
             <button
               type="button"
               onClick={onOpenConcedeModal}
               className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-black text-[10px] shrink-0 cursor-pointer shadow"
             >
-              সমাপ্ত করুন
+              Concede
             </button>
           </div>
         )}
@@ -513,7 +513,7 @@ export const TableView: React.FC<TableViewProps> = ({
               className="py-1 px-3 rounded-lg bg-gradient-to-r from-rose-600 via-red-600 to-rose-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs shadow-xl border border-rose-400 animate-pulse flex items-center gap-1.5 cursor-pointer transition active:scale-95"
             >
               <Flag className="w-3.5 h-3.5" />
-              <span>খেলা শেষ করুন (টার্গেট অসম্ভব)</span>
+              <span>Concede (Target Impossible)</span>
             </button>
           )}
 
@@ -608,14 +608,14 @@ export const TableView: React.FC<TableViewProps> = ({
         {isMySittingOut && (
           <div className="px-3.5 py-1.5 rounded-2xl bg-purple-950/90 border border-purple-500/60 text-purple-200 text-xs font-bold shadow-lg flex items-center gap-2 mb-1 animate-in fade-in">
             <span className="text-base">💤</span>
-            <span>আপনি এই রাউন্ডে বসে আছেন (একক হাত): আপনার টিমমেট একাই ৮টি ট্রিক জেতার চ্যালেঞ্জ নিয়েছেন!</span>
+            <span>Sitting out: Partner is playing Single Hand (8-trick solo challenge).</span>
           </div>
         )}
 
         {/* Mandatory Trump Notice */}
         {isMyTurn && isMandatoryTrump && trumpSuit && myHand.some((c) => c.suit === trumpSuit) && (
           <div className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-black animate-pulse shadow-md mb-0.5">
-            🎺 ট্রাম্প রিভিল করেছেন: ট্রাম্প কার্ড খেলা বাধ্যতামূলক (Mandatory Trump Play)
+            🎺 Trump Revealed: Must play Trump card this turn
           </div>
         )}
 

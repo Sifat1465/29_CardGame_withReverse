@@ -46,10 +46,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
             <div>
               <h2 className="text-xl font-black font-serif text-white">
-                সাময়িক ত্রুটি ঘটেছে!
+                Something Went Wrong
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                An unexpected game state error occurred, but your app is safe.
+                An unexpected game error occurred.
               </p>
             </div>
 
@@ -65,7 +65,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReset}
                 className="flex-1 py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition cursor-pointer"
               >
-                আবার চেষ্টা করুন
+                Try Again
               </button>
               <button
                 type="button"
@@ -73,7 +73,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 className="flex-1 py-3 px-4 bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>রিলোড টেবিল</span>
+                <span>Reload Table</span>
               </button>
             </div>
           </div>

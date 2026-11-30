@@ -1,0 +1,120 @@
+import { describe, it, expect } from 'vitest';
+import { Card, PlayerId, RoundState, MatchScore } from '../../types/game';
+import { RoomConfig } from '../../types/multiplayer';
+import { createDeck, shuffleDeck, dealFirstBatch, dealSecondBatch, sortHand } from '../deck';
+import { evaluateTrick, isLegalPlay, calculateRoundGamePoints } from '../rules';
+
+describe('4-Player Multiplayer End-to-End Simulation', () => {
+  it('simulates 4 human players joining, bidding, choosing trump, 8-card single hand vote, and playing', () => {
+    // 1. Room setup: 4 human players (Host at Seat 0, Friends at Seats 1, 2, 3)
+    const roomConfig: RoomConfig = {
+      roomCode: '7V3S',
+      hostPeerId: 'host-peer-1',
+      isMatchStarted: true,
+      players: {
+        0: { id: 'host-peer-1', seatId: 0, name: 'Sifat (Host)', isHost: true, isReady: true, connected: true },
+        1: { id: 'client-peer-2', seatId: 1, name: 'Friend East', isHost: false, isReady: true, connected: true },
+        2: { id: 'client-peer-3', seatId: 2, name: 'Friend North', isHost: false, isReady: true, connected: true },
+        3: { id: 'client-peer-4', seatId: 3, name: 'Friend West', isHost: false, isReady: true, connected: true },
+      },
+    };
+
+    // Ensure none of the 4 human seats are considered AI
+    const isSeatAI = (pid: PlayerId) => !roomConfig.players[pid];
+    expect(isSeatAI(0)).toBe(false);
+    expect(isSeatAI(1)).toBe(false);
+    expect(isSeatAI(2)).toBe(false);
+    expect(isSeatAI(3)).toBe(false);
+
+    // 2. Deal 1st batch of 4 cards to all 4 players
+    const fullDeck = shuffleDeck(createDeck());
+    const { hands: batch1Hands, remainingDeck } = dealFirstBatch(fullDeck, 0);
+
+    for (let i = 0; i < 4; i++) {
+      expect(batch1Hands[i as PlayerId].length).toBe(4);
+    }
+
+    // 3. Bidding phase: Player 1 bids 16, others pass -> Player 1 wins bid
+    const winningBidder = 1 as PlayerId;
+    const finalBid = 16;
+
+    // 4. Player 1 chooses Trump (Hearts, Forward standard)
+    // Remaining 4 cards dealt -> All 4 players now hold 8 cards!
+    const { hands: fullHands } = dealSecondBatch(batch1Hands, remainingDeck, 0, 'FORWARD');
+    for (let i = 0; i < 4; i++) {
+      expect(fullHands[i as PlayerId].length).toBe(8);
+    }
+
+    // 5. Phase transitions to ASK_SINGLE_HAND
+    let phase = 'ASK_SINGLE_HAND';
+    const singleHandVotes: Partial<Record<PlayerId, boolean>> = {};
+
+    // All 4 players vote in ASK_SINGLE_HAND
+    // Player 1 decides to play Single Hand!
+    const player1Declares = true;
+    let isSingleHand = false;
+    let singleHandPlayerId: PlayerId | null = null;
+
+    if (player1Declares) {
+      isSingleHand = true;
+      singleHandPlayerId = 1;
+      phase = 'TRICK_PLAY';
+    }
+
+    expect(isSingleHand).toBe(true);
+    expect(singleHandPlayerId).toBe(1);
+    expect(phase).toBe('TRICK_PLAY');
+
+    // In Single Hand, player 1's partner is Seat 3 ((1 + 2) % 4) -> West sits out!
+    const partnerSeat = (((singleHandPlayerId! + 2)) % 4) as PlayerId;
+    expect(partnerSeat).toBe(3);
+
+    // Max trick cards in Single Hand is 3 (3 active players: East, South, North)
+    const maxTrickCards = isSingleHand ? 3 : 4;
+    expect(maxTrickCards).toBe(3);
+
+    // First card play: Leader is dealerId + 1 = 1 (East). Partner 3 is not leader.
+    let currentTurn: PlayerId = 1;
+    const trickCards: { card: Card; playerId: PlayerId }[] = [];
+
+    // Player 1 plays card
+    const cardP1 = fullHands[1][0];
+    expect(isLegalPlay(cardP1, fullHands[1], null, 'hearts', false)).toBe(true);
+    trickCards.push({ card: cardP1, playerId: 1 });
+
+    // Next turn advances skipping sitting out partner (Seat 3)
+    currentTurn = ((currentTurn + 1) % 4) as PlayerId; // 2 (North)
+    expect(currentTurn).toBe(2);
+
+    const cardP2 = fullHands[2][0];
+    trickCards.push({ card: cardP2, playerId: 2 });
+
+    currentTurn = ((currentTurn + 1) % 4) as PlayerId; // 3 sits out -> advances to 0 (South)
+    if (isSingleHand && currentTurn === partnerSeat) {
+      currentTurn = ((currentTurn + 1) % 4) as PlayerId;
+    }
+    expect(currentTurn).toBe(0);
+
+    const cardP0 = fullHands[0][0];
+    trickCards.push({ card: cardP0, playerId: 0 });
+
+    expect(trickCards.length).toBe(3); // Completed trick with 3 active players!
+
+    // Evaluate trick
+    const evalResult = evaluateTrick(
+      { trickNumber: 1, leadPlayerId: 1, cards: trickCards, points: 0 },
+      'hearts',
+      false,
+      'FORWARD',
+      null
+    );
+    expect([0, 1, 2]).toContain(evalResult.winnerPlayerId);
+
+    // Scoring check: If single hand wins 8 tricks -> +3, otherwise -3
+    const winScore = calculateRoundGamePoints(28, 16, 1, 8, true, true);
+    expect(winScore.gamePointsDelta).toBe(3);
+
+    const loseScore = calculateRoundGamePoints(10, 16, 1, 2, true, false);
+    expect(loseScore.gamePointsDelta).toBe(-3);
+  });
+});

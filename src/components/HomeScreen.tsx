@@ -101,7 +101,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 Player Profile
               </span>
               <h3 className="text-base sm:text-lg font-black text-white">
-                আপনার নাম (Username) সেট করুন
+                Set Your Display Name
               </h3>
             </div>
           </div>
@@ -112,7 +112,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               value={playerName}
               maxLength={20}
               onChange={(e) => onUpdatePlayerName(e.target.value)}
-              placeholder="e.g. Sifat, Rahim, Player 1"
+              placeholder="e.g. Sifat, Player 1"
               className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-2xl px-4 py-3 text-base font-bold text-white placeholder-slate-500 focus:outline-none transition shadow-inner"
             />
             <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-slate-500">
@@ -120,7 +120,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </span>
           </div>
           <p className="text-[11px] text-slate-400 mt-2">
-            এই নামটি টেবিলের ব্যাজে এবং মাল্টিপ্লেয়ারে বন্ধুদের রুমে প্রদর্শিত হবে।
+            This name will be displayed on your player badge and in multiplayer rooms.
           </p>
         </div>
 
@@ -139,7 +139,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <Users className="w-6 h-6" />
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[10px] font-extrabold text-sky-300 uppercase tracking-wider flex items-center gap-1">
-                  <Wifi className="w-3 h-3" /> Global &amp; Online
+                  <Wifi className="w-3 h-3" /> Online &amp; Local
                 </span>
               </div>
 
@@ -147,21 +147,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 Play with Friends
               </h2>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                দেশ বা বিদেশের যেকোনো প্রান্ত থেকে ৪ জন বন্ধু মিলে রুম কোড বা লিঙ্কের মাধ্যমে যুক্ত হয়ে খেলুন।
+                Connect with up to 4 friends in an online room using a room code.
               </p>
 
               <div className="mt-4 flex flex-col gap-1 text-[11px] text-slate-300 font-medium">
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>হোস্ট ৪ অক্ষরের রুম কোড তৈরি করবেন</span>
+                  <span>Host generates a 4-letter room code</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>বন্ধুরা সিট সিলেক্ট করে জয়েন করবেন</span>
+                  <span>Friends select their seat and join</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>হোস্ট "Start Match" চাপলেই সবার শুরু হবে</span>
+                  <span>Host starts match for all 4 players</span>
                 </div>
               </div>
             </div>
@@ -196,21 +196,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 Play vs Bot
               </h2>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                একাই ঝটপট ৩টি স্মার্ট এআই বটের (North, East, West) বিপক্ষে খেলুন।
+                Play quick matches offline against 3 smart AI bots (North, East, West).
               </p>
 
               <div className="mt-4 flex flex-col gap-1 text-[11px] text-slate-300 font-medium">
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>পরিচ্ছন্ন টেবিল: North, East, West ও You</span>
+                  <span>Full Table: North, East, West &amp; You</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>Forward '3' / Reverse '2' এবং Joker মোড</span>
+                  <span>Forward '3' / Reverse '2' &amp; Joker Modes</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>৭ম কার্ড ট্রাম্প ও ম্যারেজ (+/- ৪) রুলস</span>
+                  <span>Single Hand (+3 / -3) &amp; 7th Card Rules</span>
                 </div>
               </div>
             </div>
@@ -225,18 +225,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </div>
 
-        {/* Hotspot & Bluetooth Connection Instructions Helper */}
+        {/* Hotspot & Connection Instructions Helper */}
         <div className="w-full bg-slate-950/80 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400 flex flex-col gap-1.5">
           <div className="flex items-center gap-2 font-bold text-slate-200 text-xs">
             <Wifi className="w-4 h-4 text-amber-400" />
-            <span>বন্ধুদের সাথে হটস্পটে খেলার নিয়ম:</span>
+            <span>How to play with friends:</span>
           </div>
           <ol className="list-decimal list-inside space-y-1 text-slate-400 text-[11px] ml-1">
-            <li>যেকোনো ১ জনের ফোনের <strong className="text-slate-300">Hotspot (বা Wi-Fi)</strong> অন করে বাকি ৩ জন কানেক্ট হোন।</li>
-            <li>হোস্ট <strong className="text-slate-300">Play with Friends</strong> এ গিয়ে <strong className="text-sky-300">Host Room</strong> চাপুন।</li>
-            <li>স্ক্রিনে প্রদর্শিত <strong className="text-amber-300">Room Code</strong> বা <strong className="text-amber-300">QR Code</strong> বন্ধুদের দিন।</li>
-            <li>বন্ধুরা তাদের ফোনে <strong className="text-slate-300">Join Room</strong> এ কোড লিখে নিজের সিট সিলেক্ট করে বসুন।</li>
-            <li>সবাই যুক্ত হলে হোস্ট <strong className="text-emerald-400">Start Match</strong> চাপলেই সবার ফোনে একযোগে খেলা শুরু হবে!</li>
+            <li>Ensure all devices are connected to the internet (or same Hotspot/Wi-Fi).</li>
+            <li>Host opens <strong className="text-slate-300">Play with Friends</strong> and taps <strong className="text-sky-300">Host Room</strong>.</li>
+            <li>Share the 4-letter <strong className="text-amber-300">Room Code</strong> with your friends.</li>
+            <li>Friends tap <strong className="text-slate-300">Join Room</strong>, enter the code, and pick their seat.</li>
+            <li>When everyone is in, Host taps <strong className="text-emerald-400">Start Match</strong> to begin!</li>
           </ol>
         </div>
       </main>

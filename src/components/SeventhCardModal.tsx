@@ -21,7 +21,7 @@ interface SeventhCardModalProps {
   firstHandCards?: Card[];
   secondBatchCards: Card[];
   highestBid: number;
-  onConfirm: (chosenCard: Card, mode: GameMode, isSingleHand?: boolean) => void;
+  onConfirm: (chosenCard: Card, mode: GameMode) => void;
   onCancelRound: () => void;
 }
 
@@ -35,14 +35,12 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
 }) => {
   const [inspectedCardId, setInspectedCardId] = useState<string | null>(null);
   const [selectedMode, setSelectedMode] = useState<GameMode>('FORWARD');
-  const [isSingleHand, setIsSingleHand] = useState<boolean>(false);
 
   // Reset selection when modal opens
   useEffect(() => {
     if (isOpen) {
       setInspectedCardId(null);
       setSelectedMode('FORWARD');
-      setIsSingleHand(false);
     }
   }, [isOpen]);
 
@@ -105,8 +103,8 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
         <div>
           <span className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-2 text-center">
             {inspectedCard
-              ? 'Selected 7th Card Trump (বাকি ৩টি কার্ড গোপন থাকবে):'
-              : '👉 যেকোনো ১টি কার্ড বেছে নিন — শুধুমাত্র এই ১টি কার্ডই দেখা যাবে:'}
+              ? 'Selected 7th Card Trump (remaining 3 remain secret):'
+              : 'Pick 1 card from your 2nd batch:'}
           </span>
 
           <div className="flex justify-center gap-2.5 sm:gap-3 py-2 px-3 bg-slate-950/80 rounded-2xl border border-slate-800">
@@ -157,7 +155,7 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
           </div>
           {!inspectedCard && (
             <p className="text-[11px] text-amber-400/90 text-center mt-1.5 font-medium">
-              💡 নিয়ম: ২য় ৪টি কার্ডের মধ্য থেকে যেকোনো ১টি কার্ড দেখেই ট্রাম্প এবং Forward '3' বা Reverse '2' নির্ধারণ করতে হবে।
+              Pick 1 card to set Trump and choose Forward or Reverse.
             </p>
           )}
         </div>
@@ -231,48 +229,6 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
               </div>
             </div>
 
-            {/* Single Hand Challenge Option */}
-            <div
-              onClick={() => setIsSingleHand(!isSingleHand)}
-              className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 select-none ${
-                isSingleHand
-                  ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-md shadow-amber-500/10'
-                  : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm transition-colors shrink-0 ${
-                    isSingleHand ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'
-                  }`}
-                >
-                  <Zap className="w-4 h-4 fill-current" />
-                </div>
-                <div className="flex flex-col text-left">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-white">Single Hand Mode (একক হাত)</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[8px] font-black uppercase tracking-wider ${
-                        isSingleHand ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {isSingleHand ? 'Active' : 'Optional'}
-                    </span>
-                  </div>
-                  <span className="text-[10.5px] text-slate-400 leading-tight">
-                    পার্টনার বসে থাকবে। একাই ৮টি ট্রিক জিতলে <strong className="text-amber-300">+৩</strong>, ১টি মিসেই <strong className="text-rose-400">-৩</strong>।
-                  </span>
-                </div>
-              </div>
-              <div
-                className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all shrink-0 ${
-                  isSingleHand ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-slate-700 bg-slate-900'
-                }`}
-              >
-                {isSingleHand && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-              </div>
-            </div>
-
             {/* Point Card vs Zero-Point in Trump Suit Rule Banner & Buttons */}
             {hasTrumpPointCardInOther7 ? (
               /* Case 1: Trump Suit Point Card in other 7 cards -> Game must continue! */
@@ -280,30 +236,17 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                 <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
                   <span>
-                    <strong>ট্রাম্প স্যুটে পয়েন্ট কার্ড আছে!</strong> আপনার বাকি ৭টি কার্ডে {SUIT_DISPLAY[trumpSuit!].name} ({SUIT_DISPLAY[trumpSuit!].symbol}) স্যুটের পয়েন্ট কার্ড (J, 9, 10, বা A) রয়েছে — খেলা চলবে!
+                    <strong>Trump point card found!</strong> Your other 7 cards hold points in {SUIT_DISPLAY[trumpSuit!].name} ({SUIT_DISPLAY[trumpSuit!].symbol}). Match continues!
                   </span>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => onConfirm(inspectedCard, selectedMode, isSingleHand)}
-                  className={`w-full py-3.5 px-4 font-black text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer ${
-                    isSingleHand
-                      ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 text-slate-950'
-                      : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950'
-                  }`}
+                  onClick={() => onConfirm(inspectedCard, selectedMode)}
+                  className="w-full py-3.5 px-4 font-black text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950"
                 >
-                  {isSingleHand ? (
-                    <>
-                      <Zap className="w-4 h-4 fill-current" />
-                      <span>Start Single Hand Match (+3 / -3 Challenge)</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Confirm Trump &amp; Start Play ({selectedMode === 'REVERSE' ? "Reverse '2'" : "Forward '3'"})</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
+                  <span>Confirm Trump &amp; Deal 8 Cards ({selectedMode === 'REVERSE' ? "Reverse '2'" : "Forward '3'"})</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             ) : (
@@ -312,9 +255,9 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                 <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
                   <div className="leading-tight">
-                    <strong>বাকি ৭টি কার্ডে {SUIT_DISPLAY[trumpSuit!].name} এর কোনো পয়েন্ট নেই!</strong>
+                    <strong>No {SUIT_DISPLAY[trumpSuit!].name} points in remaining 7 cards!</strong>
                     <p className="text-[11px] text-slate-300 mt-0.5">
-                      ৭ম কার্ডে পয়েন্ট থাকলেও বাকি ৭টি কার্ডে {SUIT_DISPLAY[trumpSuit!].name} স্যুটের কোনো পয়েন্ট কার্ড (J, 9, 10, A) নেই। নিয়ম অনুযায়ী আপনি চাইলে খেলা চালিয়ে যেতে পারেন অথবা <strong className="text-amber-300">খেলা বাতিল (Cancel Round)</strong> করতে পারেন!
+                      Even if the 7th card has points, you hold 0 trump points in your other 7 cards. You may choose to play or cancel this round without penalty.
                     </p>
                   </div>
                 </div>
@@ -322,10 +265,10 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => onConfirm(inspectedCard, selectedMode, isSingleHand)}
+                    onClick={() => onConfirm(inspectedCard, selectedMode)}
                     className="py-3 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs rounded-xl border border-slate-700 transition cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    <span>Play &amp; Start Match</span>
+                    <span>Play Round</span>
                   </button>
 
                   <button
@@ -334,7 +277,7 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                     className="py-3 px-3 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs rounded-xl shadow-lg transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <Ban className="w-3.5 h-3.5" />
-                    <span>Cancel Round (খেলা বাতিল)</span>
+                    <span>Cancel Round</span>
                   </button>
                 </div>
               </div>

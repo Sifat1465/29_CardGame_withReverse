@@ -37,8 +37,7 @@ interface TrumpSelectionModalProps {
     selectionMode: TrumpSelectionMode,
     trumpSuit: Suit | null,
     gameMode: GameMode,
-    indicatorCard: Card | null,
-    isSingleHand?: boolean
+    indicatorCard: Card | null
   ) => void;
 }
 
@@ -52,7 +51,6 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
   const [activeTab, setActiveTab] = useState<TrumpSelectionMode>('FORWARD_STANDARD');
   const [selectedCardId, setSelectedCardId] = useState<string>(hand[0]?.id || '');
   const [selectedSuit, setSelectedSuit] = useState<Suit>('spades');
-  const [isSingleHand, setIsSingleHand] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
@@ -62,15 +60,15 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
 
   const handleConfirm = () => {
     if (activeTab === 'FORWARD_STANDARD') {
-      onConfirm('FORWARD_STANDARD', selectedSuit, 'FORWARD', null, isSingleHand);
+      onConfirm('FORWARD_STANDARD', selectedSuit, 'FORWARD', null);
     } else if (activeTab === 'REVERSE_MODE') {
-      onConfirm('REVERSE_MODE', selectedSuit, 'REVERSE', null, isSingleHand);
+      onConfirm('REVERSE_MODE', selectedSuit, 'REVERSE', null);
     } else if (activeTab === 'FORWARD_JOKER') {
-      onConfirm('FORWARD_JOKER', null, 'FORWARD', null, isSingleHand);
+      onConfirm('FORWARD_JOKER', null, 'FORWARD', null);
     } else if (activeTab === 'REVERSE_JOKER') {
-      onConfirm('REVERSE_JOKER', null, 'REVERSE', null, isSingleHand);
+      onConfirm('REVERSE_JOKER', null, 'REVERSE', null);
     } else if (activeTab === 'SEVENTH_CARD') {
-      onConfirm('SEVENTH_CARD', null, 'FORWARD', null, isSingleHand);
+      onConfirm('SEVENTH_CARD', null, 'FORWARD', null);
     }
   };
 
@@ -393,9 +391,9 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
                   <span className="text-xs text-amber-400 underline font-mono">Forward</span>
                 </div>
                 <div className="text-[11px] text-slate-300 leading-normal space-y-1">
-                  <div>• ট্রাম্প কার্ডে 🃏 জোকার সিম্বলের নিচে <strong>Forward</strong> লেখা থাকবে।</div>
-                  <div>• কোনো স্যুট ট্রাম্প হবে না — কেবল লিড স্যুট জিতবে (J &gt; 9 &gt; A &gt; 10)।</div>
-                  <div>• পয়েন্ট মান অপরিবর্তিত থাকবে (J=3p, 9=2p, A=1p, 10=1p)।</div>
+                  <div>• Trump card displays 🃏 Joker with <strong>Forward</strong> below it.</div>
+                  <div>• No trump suit — only led suit can win tricks (J &gt; 9 &gt; A &gt; 10).</div>
+                  <div>• Point values remain standard (J=3p, 9=2p, A=1p, 10=1p).</div>
                 </div>
               </div>
             </div>
@@ -430,9 +428,9 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
                   <span className="text-xs text-fuchsia-400 underline font-mono">Rev</span>
                 </div>
                 <div className="text-[11px] text-slate-300 leading-normal space-y-1">
-                  <div>• ট্রাম্প কার্ডে 🃏 জোকার সিম্বলের নিচে <strong>Rev</strong> লেখা থাকবে।</div>
-                  <div>• রিভিলের পর সেভেন (7) সর্বোচ্চ ও জ্যাক (J) সর্বনিম্ন শক্তি হবে।</div>
-                  <div>• কেবল লিড স্যুট জিতবে, পয়েন্ট মান অপরিবর্তিত থাকবে (J=3p, 9=2p)।</div>
+                  <div>• Trump card displays 🃏 Joker with <strong>Rev</strong> below it.</div>
+                  <div>• After reveal, Sevens (7) are highest and Jacks (J) are lowest.</div>
+                  <div>• No trump suit — only led suit can win tricks (7 &gt; 8 &gt; Q &gt; K).</div>
                 </div>
               </div>
             </div>
@@ -462,83 +460,20 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
                 </div>
               </div>
               <div className="text-[11px] text-slate-300 pl-2 border-l-2 border-amber-400/50">
-                If the inspected card has 0 points (K, Q, 8, 7), you have the choice to either play or <strong>cancel the round (খেলা বাতিল)</strong>!
+                If the inspected card has 0 points in remaining 7 cards, you have the choice to play or <strong>cancel the round without penalty</strong>!
               </div>
             </div>
           </div>
         )}
 
-        {/* Single Hand Challenge Option */}
-        <div
-          onClick={() => setIsSingleHand(!isSingleHand)}
-          className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 select-none ${
-            isSingleHand
-              ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-lg shadow-amber-500/10'
-              : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-base transition-colors shrink-0 ${
-                isSingleHand ? 'bg-amber-400 text-slate-950 shadow-md' : 'bg-slate-800 text-slate-400'
-              }`}
-            >
-              <Zap className="w-5 h-5 fill-current" />
-            </div>
-            <div className="flex flex-col text-left">
-              <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-black text-white">
-                  Single Hand Mode (একক হাত)
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                    isSingleHand
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'bg-slate-800 text-slate-400'
-                  }`}
-                >
-                  {isSingleHand ? 'Active' : 'Optional'}
-                </span>
-              </div>
-              <span className="text-[11px] text-slate-400 leading-tight mt-0.5">
-                টিমমেট বসে থাকবে। একাই সবকটি (৮টি) ট্রিক জিতলে{' '}
-                <strong className="text-amber-300 font-bold">+৩ পয়েন্ট</strong>। ১টি ট্রিক মিস করলেই{' '}
-                <strong className="text-rose-400 font-bold">-৩ পয়েন্ট</strong>।
-              </span>
-            </div>
-          </div>
-          <div
-            className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all shrink-0 ${
-              isSingleHand
-                ? 'bg-amber-400 border-amber-400 text-slate-950'
-                : 'border-slate-700 bg-slate-900'
-            }`}
-          >
-            {isSingleHand && <Check className="w-4 h-4 stroke-[3]" />}
-          </div>
-        </div>
-
         {/* Confirm Button */}
         <button
           type="button"
           onClick={handleConfirm}
-          className={`w-full py-3.5 px-4 font-black text-sm rounded-2xl shadow-xl transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer mt-1 ${
-            isSingleHand
-              ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 hover:to-yellow-200 text-slate-950 ring-2 ring-amber-300 shadow-amber-400/20'
-              : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950'
-          }`}
+          className="w-full py-3.5 px-4 font-black text-sm rounded-2xl shadow-xl transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer mt-1 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950"
         >
-          {isSingleHand ? (
-            <>
-              <Zap className="w-4 h-4 fill-current text-slate-950 animate-bounce" />
-              <span>Start Single Hand Match (+3 / -3 Challenge)</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-4 h-4" />
-              <span>Confirm Mode &amp; Deal Remaining Cards</span>
-            </>
-          )}
+          <Sparkles className="w-4 h-4" />
+          <span>Confirm Trump &amp; Deal 8 Cards</span>
         </button>
       </div>
     </div>

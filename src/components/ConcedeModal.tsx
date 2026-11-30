@@ -35,10 +35,10 @@ export const ConcedeModal: React.FC<ConcedeModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black font-serif text-white">
-                টার্গেট পূরণ অসম্ভব — খেলা সমাপ্তি
+                Target Impossible — Concede Round
               </h2>
               <p className="text-xs text-rose-300">
-                End Round Early &amp; Apply Minus Points
+                End Round Early &amp; Apply Penalty
               </p>
             </div>
           </div>
@@ -53,25 +53,25 @@ export const ConcedeModal: React.FC<ConcedeModalProps> = ({
 
         <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col gap-2 text-xs">
           <div className="flex justify-between items-center">
-            <span className="text-slate-400">বিডার / ট্রাম্প সেটার দল:</span>
+            <span className="text-slate-400">Bidder Team:</span>
             <span className="font-bold text-amber-300">
               {biddingTeam === 0 ? 'Team 1 (South & North)' : 'Team 2 (East & West)'}
             </span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-slate-400">টার্গেট পয়েন্ট:</span>
+            <span className="text-slate-400">Target:</span>
             <span className="font-bold text-white">{target} Points</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-slate-400">অপোনেন্ট পেয়েছে:</span>
+            <span className="text-slate-400">Opponents Scored:</span>
             <span className="font-bold text-rose-400">{opponentPoints} Points</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-slate-400">বিডারের পক্ষে সর্বোচ্চ সম্ভব:</span>
+            <span className="text-slate-400">Max Possible for Bidder:</span>
             <span className="font-bold text-amber-400">{maxPossibleBiddingPoints} Points</span>
           </div>
           <div className="pt-2 border-t border-slate-800 flex justify-between items-center">
-            <span className="text-slate-300 font-bold">ফলাফল (Game Points):</span>
+            <span className="text-slate-300 font-bold">Penalty (Game Points):</span>
             <span className="font-black text-rose-400 text-sm">
               {biddingTeam === 0 ? 'Team 1' : 'Team 2'}: {delta} Points
             </span>
@@ -79,7 +79,7 @@ export const ConcedeModal: React.FC<ConcedeModalProps> = ({
         </div>
 
         <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
-          অপোনেন্ট দল বেশি পয়েন্ট পেয়ে যাওয়ায় ট্রাম্প সেটারের পক্ষে আর টার্গেট {target} পূরণ করা গাণিতিকভাবে সম্ভব নয়। আপনি এখনই খেলা সমাপ্ত করে ট্রাম্প সেটার দলের <strong>{delta} পয়েন্ট</strong> দিয়ে পরবর্তী রাউন্ডে যেতে পারেন।
+          Opponents have taken too many points, making the target mathematically impossible. You can concede now to apply the <strong>{delta} pts penalty</strong> and move to the next round.
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
@@ -88,7 +88,7 @@ export const ConcedeModal: React.FC<ConcedeModalProps> = ({
             onClick={onClose}
             className="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
           >
-            খেলা চালিয়ে যান
+            Keep Playing
           </button>
 
           <button
@@ -97,7 +97,7 @@ export const ConcedeModal: React.FC<ConcedeModalProps> = ({
             className="py-3 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-black shadow-lg transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 border border-red-400/40"
           >
             <Flag className="w-3.5 h-3.5" />
-            <span>খেলা শেষ করুন</span>
+            <span>Concede Round</span>
           </button>
         </div>
       </div>

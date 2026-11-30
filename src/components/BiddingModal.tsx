@@ -72,9 +72,9 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black font-serif text-amber-400">
-                আপনার ডাকের পালা (Your Turn to Call)
+                Your Call
               </h2>
-              <p className="text-[11px] text-slate-400">Target Range: 16 to 28 Points</p>
+              <p className="text-[11px] text-slate-400">Range: 16 to 28 Points</p>
             </div>
           </div>
           <div className="text-right shrink-0">
@@ -98,12 +98,12 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
         <div className="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-[11px]">
           <div className="flex items-center gap-1.5 truncate">
             <span className="text-sky-300 font-bold flex items-center gap-1">
-              <span>🤝 আপনার দল:</span>
+              <span>🤝 Team:</span>
               <strong className="text-white">You (South)</strong> + <strong className="text-sky-200">{partnerName} (North)</strong>
             </span>
           </div>
           <div className="text-rose-300 font-bold shrink-0 ml-2">
-            <span>⚔️ প্রতিপক্ষ:</span> <span className="text-rose-200">{eastName} &amp; {westName}</span>
+            <span>⚔️ Opponents:</span> <span className="text-rose-200">{eastName} &amp; {westName}</span>
           </div>
         </div>
 
@@ -114,13 +114,13 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
               <span className="text-2xl shrink-0">🤝</span>
               <div className="leading-tight">
                 <span className="text-[10px] font-black uppercase tracking-wider text-sky-300 block">
-                  আপনার সহযোদ্ধা / পার্টনার কল ধরে রেখেছেন!
+                  Partner holds high call!
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-white">
-                  {highestBidderName} বর্তমানে <strong>{highestBid} পয়েন্টে</strong> কল ধরেছেন।
+                  {highestBidderName} holds call at <strong>{highestBid} pts</strong>.
                 </span>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  আপনি চাইলে পার্টনারকে সমর্থন করে পাস (Pass) দিতে পারেন, অথবা আরও বেশি ডাক দিতে পারেন।
+                  Pass to support partner, or call higher.
                 </p>
               </div>
             </div>
@@ -129,13 +129,13 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
               <span className="text-2xl shrink-0">⚔️</span>
               <div className="leading-tight">
                 <span className="text-[10px] font-black uppercase tracking-wider text-rose-300 block">
-                  প্রতিপক্ষ কল ধরে রেখেছেন!
+                  Opponent holds high call!
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-white">
-                  {highestBidderName} বর্তমানে <strong>{highestBid} পয়েন্টে</strong> কল ধরেছেন।
+                  {highestBidderName} holds call at <strong>{highestBid} pts</strong>.
                 </span>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  ট্রাম্প ও খেলা নিজের পক্ষে নিতে {minPossibleBid} বা তার বেশি ডাকুন, অথবা Pass দিন।
+                  Call {minPossibleBid}+ to win trump, or pass.
                 </p>
               </div>
             </div>
@@ -144,10 +144,10 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
               <span className="text-2xl shrink-0">🏆</span>
               <div className="leading-tight">
                 <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block">
-                  আপনি বর্তমানে সর্বোচ্চ কল ধরে রেখেছেন
+                  You hold the high call
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-white">
-                  আপনার কল: <strong>{highestBid} পয়েন্ট</strong>
+                  Your Call: <strong>{highestBid} pts</strong>
                 </span>
               </div>
             </div>
@@ -157,10 +157,10 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
             <span className="text-2xl shrink-0">🎯</span>
             <div className="leading-tight">
               <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 block">
-                প্রথম ডাক (Opening Call): ১৬ থেকে ২৮ পয়েন্ট
+                Opening Call: 16 to 28 Points
               </span>
               <span className="text-[11px] text-slate-300">
-                আপনার প্রথম ৪টি কার্ড বিবেচনা করে ১৬ বা তার বেশি ডাক দিন, অথবা Pass দিন।
+                Call 16+ or Pass.
               </span>
             </div>
           </div>
@@ -170,10 +170,10 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-              আপনার প্রথম ৪টি কার্ড:
+              Your First 4 Cards:
             </span>
             <span className="text-[10px] text-emerald-400 font-mono font-bold">
-              পয়েন্ট: {hand.reduce((s, c) => s + c.points, 0)} pts
+              Points: {hand.reduce((s, c) => s + c.points, 0)} pts
             </span>
           </div>
           <div className="flex justify-center gap-2 py-2 px-3 bg-slate-950/80 rounded-2xl border border-slate-800">
@@ -187,10 +187,10 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              ডাক পয়েন্ট বেছে নিন (Select Points):
+              Select Points:
             </span>
             <span className="text-[10px] text-amber-400 font-bold">
-              ন্যূনতম: {minPossibleBid} পয়েন্ট
+              Min: {minPossibleBid} pts
             </span>
           </div>
 
@@ -215,13 +215,13 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
                 onClick={onPass}
                 className="flex-1 py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-black text-sm rounded-2xl border border-slate-700 transition cursor-pointer shadow active:scale-98"
               >
-                Pass (পাস দিন)
+                Pass
               </button>
             )}
             {isForcedBid && (
               <div className="flex-1 py-2.5 px-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs text-amber-300 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400" />
-                <span>সবাই পাস দিয়েছে। ডিলারকে বাধ্যতামূলক ন্যূনতম ১৬ ডাকতে হবে।</span>
+                <span>All passed. Dealer forced to call min 16.</span>
               </div>
             )}
           </div>

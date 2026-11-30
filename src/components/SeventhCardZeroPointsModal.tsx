@@ -36,10 +36,10 @@ export const SeventhCardZeroPointsModal: React.FC<SeventhCardZeroPointsModalProp
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black font-serif text-white">
-                ৭ম কার্ড রুল: বাকি ৭টি কার্ডে ট্রাম্পের কোনো পয়েন্ট নেই!
+                7th Card Rule: No Points in Other 7 Cards
               </h2>
               <p className="text-xs text-rose-300/80">
-                Bid: {highestBid} Points • No {SUIT_DISPLAY[trumpCard.suit].name} Point Cards in Other 7 Cards
+                Bid: {highestBid} Points • No {SUIT_DISPLAY[trumpCard.suit].name} Point Cards in Hand
               </p>
             </div>
           </div>
@@ -76,7 +76,7 @@ export const SeventhCardZeroPointsModal: React.FC<SeventhCardZeroPointsModalProp
         <div>
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-              🃏 বাকি ৭টি কার্ড:
+              Remaining 7 Cards:
             </span>
             <span className="text-[10px] font-mono text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/30">
               No J, 9, A, 10 of {SUIT_DISPLAY[trumpCard.suit].name}
@@ -95,10 +95,10 @@ export const SeventhCardZeroPointsModal: React.FC<SeventhCardZeroPointsModalProp
         {/* Official Rule Notice */}
         <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200 flex flex-col gap-1.5 leading-relaxed">
           <div className="font-bold flex items-center gap-1.5 text-amber-300">
-            <span>⚠️ ২৯ কার্ড গেম অফিশিয়াল রুল:</span>
+            <span>⚠️ 29 Official Rule:</span>
           </div>
           <p className="text-[11px] text-slate-200">
-            যেহেতু ৭ম কার্ডে পয়েন্ট থাকলেও আপনার বাকি ৭টি কার্ডে <strong>{SUIT_DISPLAY[trumpCard.suit].name}</strong> ({SUIT_DISPLAY[trumpCard.suit].symbol}) স্যুটের কোনো পয়েন্ট কার্ড (<strong>J, 9, A, 10</strong>) নেই, তাই নিয়ম অনুযায়ী আপনি চাইলে এই রাউন্ডটি <strong>সম্পূর্ণ বাতিল (Cancel Round)</strong> করতে পারেন অথবা এই হাত নিয়েই <strong>খেলা চালিয়ে যেতে</strong> পারেন!
+            Even though the 7th card has points, you hold 0 point cards (J, 9, A, 10) of <strong>{SUIT_DISPLAY[trumpCard.suit].name}</strong> in your other 7 cards. You may choose to <strong>Cancel Round</strong> without penalty or <strong>Play with this hand</strong>.
           </p>
         </div>
 
@@ -110,7 +110,7 @@ export const SeventhCardZeroPointsModal: React.FC<SeventhCardZeroPointsModalProp
             className="py-3.5 px-3 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-sm rounded-xl shadow-lg transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 border border-red-400/40"
           >
             <Ban className="w-4 h-4" />
-            <span>Cancel Round (খেলা বাতিল)</span>
+            <span>Cancel Round</span>
           </button>
 
           <button
@@ -118,7 +118,7 @@ export const SeventhCardZeroPointsModal: React.FC<SeventhCardZeroPointsModalProp
             onClick={onContinue}
             className="py-3.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-sm rounded-xl border border-slate-700 transition cursor-pointer flex items-center justify-center gap-1.5"
           >
-            <span>Play with this Hand (খেলা চালান)</span>
+            <span>Play with this Hand</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

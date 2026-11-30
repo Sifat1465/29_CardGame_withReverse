@@ -55,6 +55,7 @@ import { PitHistoryModal } from './components/PitHistoryModal';
 import { LastPitModal } from './components/LastPitModal';
 import { SeventhCardModal } from './components/SeventhCardModal';
 import { SeventhCardZeroPointsModal } from './components/SeventhCardZeroPointsModal';
+import { SingleHandModal } from './components/SingleHandModal';
 import { ConcedeModal } from './components/ConcedeModal';
 import { MultiplayerModal } from './components/MultiplayerModal';
 import {
@@ -138,6 +139,11 @@ export function App() {
   const [isInRoom, setIsInRoom] = useState(false);
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [mySeatId, setMySeatId] = useState<PlayerId>(0);
+  const mySeatIdRef = useRef<PlayerId>(0);
+  const updateMySeatId = (seat: PlayerId) => {
+    mySeatIdRef.current = seat;
+    setMySeatId(seat);
+  };
   const [roomConfig, setRoomConfig] = useState<RoomConfig | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<
     'IDLE' | 'CONNECTING' | 'CONNECTED' | 'ERROR'
@@ -471,24 +477,22 @@ export function App() {
     isSeatAI,
   ]);
 
-  // Handle Trump & Mode Selection (Supports Forward Joker, Reverse Joker, 7th Card Mode, Standard Trump, Single Hand)
+  // Handle Trump & Mode Selection (Supports Forward Joker, Reverse Joker, 7th Card Mode, Standard Trump)
   const handleSelectTrumpAndMode = useCallback(
     (
       selectionMode: TrumpSelectionMode,
       selectedSuit: Suit | null,
       mode: GameMode,
-      chosenIndicatorCard: Card | null,
-      isSingleHand: boolean = false
+      chosenIndicatorCard: Card | null = null
     ) => {
       if (!isHost && clientManagerRef.current) {
         clientManagerRef.current.sendAction({
           type: 'SELECT_TRUMP_AND_MODE',
-          playerId: mySeatId,
+          playerId: mySeatIdRef.current,
           selectionMode,
           selectedSuit,
           mode,
           indicatorCard: chosenIndicatorCard,
-          isSingleHand,
         });
         return;
       }
@@ -512,8 +516,8 @@ export function App() {
             return {
               ...prev,
               trumpSelectionMode: 'SEVENTH_CARD',
-              isSingleHand,
-              singleHandPlayerId: isSingleHand ? bidderSeat : null,
+              isSingleHand: false,
+              singleHandPlayerId: null,
               hands: prev.hands, // Keep 4 cards only! Do NOT deal full hands yet
               pendingFullHands: fullHands,
               firstHandCards: prev.firstHandCards || prev.hands[bidderSeat],
@@ -521,7 +525,7 @@ export function App() {
               phase: 'PICK_SEVENTH_CARD',
               logs: [
                 ...prev.logs,
-                `${bidderName} chose 7th Card Mode${isSingleHand ? ' (⚡ Single Hand Challenge)' : ''}. 2nd batch of 4 cards is ready face-down.`,
+                `${bidderName} chose 7th Card Mode. 2nd batch of 4 cards is ready face-down.`,
                 '👉 Click any ONE card from your 2nd batch to inspect its suit & points and set Trump.',
               ],
             };
@@ -539,14 +543,13 @@ export function App() {
                 ...prev,
                 logs: [
                   ...prev.logs,
-                  `${PLAYER_CONFIGS[prev.highestBidder!].name} inspected a 0-point card (${inspectedCard.rank}) in 7th Card Mode and CANCELLED the round (খেলা বাতিল)!`,
+                  `${PLAYER_CONFIGS[prev.highestBidder!].name} inspected a 0-point card (${inspectedCard.rank}) in 7th Card Mode and cancelled the round!`,
                   'Dealing fresh round with no penalty...',
                 ],
               };
             }
 
             const botMode: GameMode = 'FORWARD';
-            const firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
             return {
               ...prev,
               trumpSelectionMode: 'SEVENTH_CARD',
@@ -557,18 +560,12 @@ export function App() {
               hands: fullHands,
               isSingleHand: false,
               singleHandPlayerId: null,
-              phase: 'TRICK_PLAY',
-              currentTurn: firstLeader,
-              currentTrick: {
-                trickNumber: 1,
-                leadPlayerId: firstLeader,
-                cards: [],
-                points: 0,
-              },
+              singleHandVotes: {},
+              phase: 'ASK_SINGLE_HAND',
               logs: [
                 ...prev.logs,
                 `${PLAYER_CONFIGS[prev.highestBidder!].name} secretly set 7th Card Trump (${botMode} mode).`,
-                'Remaining 4 cards dealt. Hands organized and ready for Trick 1.',
+                'All 8 cards dealt. Decide Single Hand challenge (+3 / -3).',
               ],
             };
           }
@@ -627,17 +624,8 @@ export function App() {
         const newLogs = [
           ...prev.logs,
           `${PLAYER_CONFIGS[prev.highestBidder!].name} secretly set Trump Mode: ${modeDesc}.`,
-          'Remaining 4 cards dealt. Hands organized and ready for Trick 1.',
+          'All 8 cards dealt. Decide Single Hand challenge (+3 / -3).',
         ];
-
-        let firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
-        if (isSingleHand) {
-          const teammateId = ((prev.highestBidder! + 2) % 4) as PlayerId;
-          if (firstLeader === teammateId) {
-            firstLeader = ((firstLeader + 1) % 4) as PlayerId;
-          }
-          newLogs.push('⚡ SINGLE HAND ACTIVATED: Teammate sits out. Bidder must win all 8 tricks alone (+3 pts / -3 pts)!');
-        }
 
         return {
           ...prev,
@@ -648,33 +636,26 @@ export function App() {
           jokerRank,
           seventhCard: null,
           hands: fullHands,
-          isSingleHand,
-          singleHandPlayerId: isSingleHand ? prev.highestBidder : null,
-          phase: 'TRICK_PLAY',
-          currentTurn: firstLeader,
-          currentTrick: {
-            trickNumber: 1,
-            leadPlayerId: firstLeader,
-            cards: [],
-            points: 0,
-          },
+          isSingleHand: false,
+          singleHandPlayerId: null,
+          singleHandVotes: {},
+          phase: 'ASK_SINGLE_HAND',
           logs: newLogs,
         };
       });
     },
-    [deckRemaining, startNewRound, isHost, mySeatId, isSeatAI, roomConfig]
+    [deckRemaining, startNewRound, isHost, isSeatAI, roomConfig]
   );
 
   // Handle 7th Card Confirmation
   const handleConfirmSeventhCard = useCallback(
-    (chosenCard: Card, mode: GameMode, isSingleHand: boolean = false) => {
+    (chosenCard: Card, mode: GameMode) => {
       if (!isHost && clientManagerRef.current) {
         clientManagerRef.current.sendAction({
           type: 'CONFIRM_SEVENTH_CARD',
-          playerId: mySeatId,
+          playerId: mySeatIdRef.current,
           chosenCard,
           mode,
-          isSingleHand,
         });
         return;
       }
@@ -682,7 +663,6 @@ export function App() {
       sounds.playCardDeal();
 
       setRound((prev) => {
-        const isEffectiveSingleHand = isSingleHand || !!prev.isSingleHand;
         const modeDesc =
           mode === 'REVERSE'
             ? `Reverse Mode '2' (${chosenCard.suit}, Inverted 7>8)`
@@ -694,83 +674,6 @@ export function App() {
           PLAYER_CONFIGS[bidderSeat].name;
 
         const finalHands = prev.pendingFullHands || prev.hands;
-        const bidderFullHand = finalHands[bidderSeat] || [];
-
-        // Identify the other 7 cards (excluding the chosen 7th card)
-        let foundChosen = false;
-        const other7Cards = bidderFullHand.filter((c) => {
-          if (!foundChosen && (c.id === chosenCard.id || (c.suit === chosenCard.suit && c.rank === chosenCard.rank))) {
-            foundChosen = true;
-            return false;
-          }
-          return true;
-        });
-
-        // Rule: In the other 7 cards, does the bidder have ANY point card (J, 9, A, 10) in the TRUMP SUIT?
-        const trumpSuit = chosenCard.suit;
-        const hasTrumpPointCardInOther7 = other7Cards.some(
-          (c) => c.suit === trumpSuit && c.points > 0
-        );
-
-        if (!hasTrumpPointCardInOther7) {
-          if (isSeatAI(bidderSeat)) {
-            // Bot automatically cancels the round when remaining 7 cards have no trump points
-            setTimeout(() => startNewRound(prev.dealerId), 500);
-            return {
-              ...prev,
-              trumpSuit: chosenCard.suit,
-              gameMode: mode,
-              indicatorCard: chosenCard,
-              seventhCard: chosenCard,
-              hands: finalHands,
-              isSingleHand: false,
-              singleHandPlayerId: null,
-              pendingFullHands: undefined,
-              secondBatchCards: undefined,
-              logs: [
-                ...prev.logs,
-                `${bidderName} set 7th Card Trump (${modeDesc}).`,
-                `⚠️ ${bidderName} has no point cards in ${chosenCard.suit} in the other 7 cards and CANCELLED the round (খেলা বাতিল)!`,
-                'Dealing fresh round with no penalty...',
-              ],
-            };
-          }
-
-          // Human bidder: enter SEVENTH_CARD_ZERO_POINTS phase so bidder can choose to play or cancel!
-          return {
-            ...prev,
-            trumpSuit: chosenCard.suit,
-            gameMode: mode,
-            indicatorCard: chosenCard,
-            seventhCard: chosenCard,
-            hands: finalHands,
-            isSingleHand: isEffectiveSingleHand,
-            singleHandPlayerId: isEffectiveSingleHand ? bidderSeat : null,
-            pendingFullHands: undefined,
-            secondBatchCards: undefined,
-            phase: 'SEVENTH_CARD_ZERO_POINTS',
-            logs: [
-              ...prev.logs,
-              `${bidderName} set 7th Card Trump (${modeDesc}). All 8 cards dealt.`,
-              `⚠️ ${bidderName}'s remaining 7 cards have no point cards in ${chosenCard.suit} (No J, 9, A, 10)! Can choose to play or cancel round (খেলা বাতিল).`,
-            ],
-          };
-        }
-
-        let firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
-        const newLogs = [
-          ...prev.logs,
-          `${bidderName} inspected 2nd batch card (${chosenCard.rank} of ${chosenCard.suit}) and set secret Trump with ${modeDesc}!`,
-          'Remaining 4 cards dealt. Hands organized and ready for Trick 1.',
-        ];
-
-        if (isEffectiveSingleHand) {
-          const teammateId = ((prev.highestBidder! + 2) % 4) as PlayerId;
-          if (firstLeader === teammateId) {
-            firstLeader = ((firstLeader + 1) % 4) as PlayerId;
-          }
-          newLogs.push('⚡ SINGLE HAND ACTIVATED: Teammate sits out. Bidder must win all 8 tricks alone (+3 pts / -3 pts)!');
-        }
 
         return {
           ...prev,
@@ -779,24 +682,126 @@ export function App() {
           indicatorCard: chosenCard,
           seventhCard: chosenCard,
           hands: finalHands,
-          isSingleHand: isEffectiveSingleHand,
-          singleHandPlayerId: isEffectiveSingleHand ? bidderSeat : null,
+          isSingleHand: false,
+          singleHandPlayerId: null,
+          singleHandVotes: {},
           pendingFullHands: undefined,
           secondBatchCards: undefined,
-          phase: 'TRICK_PLAY',
-          currentTurn: firstLeader,
-          currentTrick: {
-            trickNumber: 1,
-            leadPlayerId: firstLeader,
-            cards: [],
-            points: 0,
-          },
-          logs: newLogs,
+          phase: 'ASK_SINGLE_HAND',
+          logs: [
+            ...prev.logs,
+            `${bidderName} inspected 2nd batch card (${chosenCard.rank} of ${chosenCard.suit}) and set Trump (${modeDesc})!`,
+            'All 8 cards dealt. Decide Single Hand challenge (+3 / -3).',
+          ],
         };
       });
     },
-    [isHost, mySeatId, roomConfig, sounds, isSeatAI, startNewRound]
+    [isHost, roomConfig, sounds]
   );
+
+  // Handle Single Hand declaration (+3 / -3 Challenge)
+  const handleDeclareSingleHand = useCallback(
+    (playerId: PlayerId, declare: boolean) => {
+      if (!isHost && clientManagerRef.current) {
+        clientManagerRef.current.sendAction({
+          type: 'DECLARE_SINGLE_HAND',
+          playerId: mySeatIdRef.current,
+          declare,
+        });
+        return;
+      }
+
+      setRound((prev) => {
+        if (prev.phase !== 'ASK_SINGLE_HAND') return prev;
+
+        const playerName =
+          roomConfig?.players[playerId]?.name || PLAYER_CONFIGS[playerId].name;
+
+        if (declare) {
+          // Player declared Single Hand! Partner sits out.
+          const teammateId = ((playerId + 2) % 4) as PlayerId;
+          let firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
+          if (firstLeader === teammateId) {
+            firstLeader = ((firstLeader + 1) % 4) as PlayerId;
+          }
+
+          return {
+            ...prev,
+            isSingleHand: true,
+            singleHandPlayerId: playerId,
+            phase: 'TRICK_PLAY',
+            currentTurn: firstLeader,
+            currentTrick: {
+              trickNumber: 1,
+              leadPlayerId: firstLeader,
+              cards: [],
+              points: 0,
+            },
+            logs: [
+              ...prev.logs,
+              `⚡ SINGLE HAND: ${playerName} plays alone! Partner sits out. Must win all 8 tricks (+3 / -3 pts)!`,
+            ],
+          };
+        }
+
+        // Player passed Single Hand
+        const updatedVotes = {
+          ...(prev.singleHandVotes || {}),
+          [playerId]: false,
+        };
+
+        const allPassed = ([0, 1, 2, 3] as PlayerId[]).every((p) => {
+          if (isSeatAI(p)) return true;
+          return updatedVotes[p] !== undefined;
+        });
+
+        if (allPassed) {
+          const firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
+          return {
+            ...prev,
+            isSingleHand: false,
+            singleHandPlayerId: null,
+            singleHandVotes: updatedVotes,
+            phase: 'TRICK_PLAY',
+            currentTurn: firstLeader,
+            currentTrick: {
+              trickNumber: 1,
+              leadPlayerId: firstLeader,
+              cards: [],
+              points: 0,
+            },
+            logs: [
+              ...prev.logs,
+              'All players passed Single Hand. Normal 4-player Trick Play begins!',
+            ],
+          };
+        }
+
+        return {
+          ...prev,
+          singleHandVotes: updatedVotes,
+        };
+      });
+    },
+    [isHost, roomConfig, isSeatAI]
+  );
+
+  // Bot Auto-Pass in ASK_SINGLE_HAND phase
+  useEffect(() => {
+    if (round.phase !== 'ASK_SINGLE_HAND') return;
+    if (!isHost && isInRoom) return;
+
+    const unvotedBot = ([0, 1, 2, 3] as PlayerId[]).find(
+      (p) => isSeatAI(p) && round.singleHandVotes?.[p] === undefined
+    );
+
+    if (unvotedBot !== undefined) {
+      const timer = setTimeout(() => {
+        handleDeclareSingleHand(unvotedBot, false);
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [round.phase, round.singleHandVotes, isHost, isInRoom, isSeatAI, handleDeclareSingleHand]);
 
   // Handle Continue Playing from 7th Card Zero Points
   const handleContinueFromZeroPoints = useCallback(() => {
@@ -1239,15 +1244,17 @@ export function App() {
             singleHandWon
           );
 
-          // ONLY the bidding team (trump taker) gets plus or minus game points!
-          // Defending/Opponent team points do NOT change (0 change).
+          const scoringTeam = prev.isSingleHand
+            ? PLAYER_CONFIGS[prev.singleHandPlayerId ?? prev.highestBidder ?? 0].team
+            : (prev.biddingTeam ?? 0);
+
           const nextMatchScore: MatchScore = {
             team0GamePoints:
               matchScore.team0GamePoints +
-              (prev.biddingTeam === 0 ? roundResult.gamePointsDelta : 0),
+              (scoringTeam === 0 ? roundResult.gamePointsDelta : 0),
             team1GamePoints:
               matchScore.team1GamePoints +
-              (prev.biddingTeam === 1 ? roundResult.gamePointsDelta : 0),
+              (scoringTeam === 1 ? roundResult.gamePointsDelta : 0),
             roundsPlayed: matchScore.roundsPlayed + 1,
           };
 
@@ -1311,14 +1318,15 @@ export function App() {
             );
 
             const delta = roundResult.gamePointsDelta; // -3 * multiplier
+            const singleHandTeam = PLAYER_CONFIGS[singleHandPlayerId].team;
 
             const nextMatchScore: MatchScore = {
               team0GamePoints:
                 matchScore.team0GamePoints +
-                (prev.biddingTeam === 0 ? delta : 0),
+                (singleHandTeam === 0 ? delta : 0),
               team1GamePoints:
                 matchScore.team1GamePoints +
-                (prev.biddingTeam === 1 ? delta : 0),
+                (singleHandTeam === 1 ? delta : 0),
               roundsPlayed: matchScore.roundsPlayed + 1,
             };
 
@@ -1754,13 +1762,25 @@ export function App() {
       const currentPlayers = { ...cur.players };
       let assignedSeat: PlayerId | null = null;
 
-      if (action.requestedSeat !== undefined && !currentPlayers[action.requestedSeat]) {
-        assignedSeat = action.requestedSeat;
-      } else {
-        for (const s of [1, 2, 3] as PlayerId[]) {
-          if (!currentPlayers[s]) {
-            assignedSeat = s;
+      // If match is started and reconnecting player has a seat reserved:
+      if (cur.isMatchStarted) {
+        for (const [s, p] of Object.entries(currentPlayers)) {
+          if (p && (!p.connected || p.name === (action.name || '').trim())) {
+            assignedSeat = Number(s) as PlayerId;
             break;
+          }
+        }
+      }
+
+      if (assignedSeat === null) {
+        if (action.requestedSeat !== undefined && !currentPlayers[action.requestedSeat]) {
+          assignedSeat = action.requestedSeat;
+        } else {
+          for (const s of [1, 2, 3] as PlayerId[]) {
+            if (!currentPlayers[s]) {
+              assignedSeat = s;
+              break;
+            }
           }
         }
       }
@@ -1823,11 +1843,12 @@ export function App() {
         action.selectionMode,
         action.selectedSuit,
         action.mode,
-        action.indicatorCard,
-        action.isSingleHand
+        action.indicatorCard
       );
     } else if (action.type === 'CONFIRM_SEVENTH_CARD') {
-      handleConfirmSeventhCard(action.chosenCard, action.mode, action.isSingleHand);
+      handleConfirmSeventhCard(action.chosenCard, action.mode);
+    } else if (action.type === 'DECLARE_SINGLE_HAND') {
+      handleDeclareSingleHand(action.playerId, action.declare);
     } else if (action.type === 'TOGGLE_SINGLE_HAND') {
       handleToggleSingleHand(action.isSingleHand);
     } else if (action.type === 'CANCEL_ROUND_SEVENTH_CARD') {
@@ -1902,7 +1923,12 @@ export function App() {
           const updated = { ...cur.players };
           for (const [seat, p] of Object.entries(updated)) {
             if (p && p.id === conn.peer) {
-              updated[Number(seat) as PlayerId] = null;
+              if (cur.isMatchStarted) {
+                // Keep player in seat during match! Do not turn them into a bot!
+                updated[Number(seat) as PlayerId] = { ...p, connected: false };
+              } else {
+                updated[Number(seat) as PlayerId] = null;
+              }
             }
           }
           const newConfig = { ...cur, players: updated };
@@ -1970,7 +1996,7 @@ export function App() {
             roomConfigRef.current = msg.roomConfig;
             setRoomConfig(msg.roomConfig);
             if (msg.assignedSeat !== undefined) {
-              setMySeatId(msg.assignedSeat);
+              updateMySeatId(msg.assignedSeat);
             }
           } else if (msg.type === 'MATCH_STARTED' || msg.type === 'GAME_SYNC') {
             roomConfigRef.current = msg.roomConfig;
@@ -1983,7 +2009,7 @@ export function App() {
             if (myPeerId && msg.roomConfig?.players) {
               for (const [seatStr, player] of Object.entries(msg.roomConfig.players)) {
                 if (player && player.id === myPeerId) {
-                  setMySeatId(Number(seatStr) as PlayerId);
+                  updateMySeatId(Number(seatStr) as PlayerId);
                   break;
                 }
               }
@@ -2003,10 +2029,10 @@ export function App() {
           setIsInRoom(false);
           setConnectionStatus('IDLE');
           setRoomConfig(null);
-          setMySeatId(0);
+          updateMySeatId(0);
         },
         onError: (err: any) => {
-          setErrorMessage(err?.message || 'রুম কানেক্ট করা যায়নি। রুম কোডটি সঠিক কিনা পরীক্ষা করুন।');
+          setErrorMessage(err?.message || 'Unable to connect to room. Please check room code and connection.');
           setConnectionStatus('ERROR');
         },
       });
@@ -2268,7 +2294,17 @@ export function App() {
         onCancelRound={handleCancelRoundFromSeventhCard}
       />
 
-      {/* 2c. 7th Card Zero Points Remaining Modal */}
+      {/* 2c. Single Hand 8-Card Declaration Modal (All players see their 8 cards & decide) */}
+      <SingleHandModal
+        isOpen={round.phase === 'ASK_SINGLE_HAND'}
+        myPlayerId={mySeatId}
+        hand={round.hands[mySeatId] || []}
+        hasVoted={round.singleHandVotes ? round.singleHandVotes[mySeatId] !== undefined : false}
+        votesCount={Object.keys(round.singleHandVotes || {}).length}
+        onDeclare={(declare) => handleDeclareSingleHand(mySeatId, declare)}
+      />
+
+      {/* 2d. 7th Card Zero Points Remaining Modal */}
       <SeventhCardZeroPointsModal
         isOpen={round.phase === 'SEVENTH_CARD_ZERO_POINTS' && round.highestBidder === mySeatId}
         trumpCard={round.seventhCard}

@@ -309,7 +309,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Host a Room (রুম তৈরি করুন)
+                Host a Room
               </button>
               <button
                 type="button"
@@ -320,7 +320,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Join a Room (রুমে যোগ দিন)
+                Join a Room
               </button>
             </div>
 
@@ -343,7 +343,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                 <div className="p-3.5 rounded-xl bg-sky-950/40 border border-sky-400/40 flex items-start gap-2.5 text-xs text-sky-200">
                   <Wifi className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
-                    <strong className="text-white">🌐 আন্তর্জাতিক ও গ্লোবাল মাল্টিপ্লেয়ার:</strong> আপনি বিশ্বের যেকোনো প্রান্তে থাকা বন্ধুদের সাথে খেলতে পারবেন। একই ওয়াইফাই, ভিন্ন ওয়াইফাই অথবা মোবাইল ডাটা (4G/5G) — যেকোনো ইন্টারনেট সংযোগেই রুম কোড দিয়ে খেলা যাবে।
+                    <strong className="text-white">🌐 Online Multiplayer:</strong> Play with up to 4 friends anywhere in the world across Wi-Fi or mobile data (4G/5G).
                   </p>
                 </div>
 
@@ -377,7 +377,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-lg font-mono font-black text-amber-400 uppercase tracking-widest focus:border-amber-400 outline-none text-center"
                   />
                   <p className="text-[11px] text-slate-400 mt-1 text-center">
-                    হোস্টের স্ক্রিনে দেখানো ৪ অক্ষরের কোডটি লিখুন (যেমন: <span className="text-amber-300 font-mono font-bold">K9X2</span>)
+                    Enter the 4-letter code shown on Host screen (e.g. <span className="text-amber-300 font-mono font-bold">K9X2</span>)
                   </p>
                 </div>
 
