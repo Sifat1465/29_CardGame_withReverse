@@ -322,7 +322,7 @@ export const TableView: React.FC<TableViewProps> = ({
         </div>
 
         {/* CENTER TRICK / PIT ARENA */}
-        <div className="relative flex-1 min-w-[210px] max-w-[340px] sm:max-w-[460px] md:max-w-[560px] h-56 sm:h-72 md:h-84 rounded-3xl bg-emerald-950/40 border-2 border-emerald-400/20 backdrop-blur-xs flex items-center justify-center shadow-inner my-auto overflow-hidden shrink-0 mx-1 sm:mx-3">
+        <div className="relative flex-1 min-w-[210px] max-w-[340px] sm:max-w-[460px] md:max-w-[560px] h-60 sm:h-74 md:h-84 rounded-3xl bg-emerald-950/40 border-2 border-emerald-400/20 backdrop-blur-xs flex items-center justify-center shadow-inner my-auto overflow-hidden shrink-0 mx-1 sm:mx-3">
           {/* Bidding Phase: Sleek, compact High Call Indicator */}
           {round.phase === 'BIDDING' ? (
             <div className="flex flex-col items-center justify-center p-2 text-center animate-in fade-in">
@@ -347,25 +347,28 @@ export const TableView: React.FC<TableViewProps> = ({
             </div>
           ) : (
             <>
-              {/* Status Banner when all 4 cards played (Trick clearing pause) */}
+              {/* Status Banner when all 4 cards played (Trick clearing pause) - Centered in Arena */}
               {isTrickClearing && liveWinnerInfo ? (
-                <div className="absolute -bottom-4.5 z-30 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-xs shadow-xl flex items-center gap-2 animate-bounce border border-yellow-200">
-                  <Trophy className="w-3.5 h-3.5" />
-                  <span>
-                    {liveWinnerInfo.name} won Pit #{round.currentTrick.trickNumber} (+{liveStatus.points} pts)!
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-3.5 py-1.5 rounded-2xl bg-slate-950/95 border-2 border-amber-400 text-amber-300 font-black text-xs shadow-2xl flex items-center gap-2 animate-in zoom-in-95">
+                  <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="text-white whitespace-nowrap">
+                    <strong className={liveWinnerTeam === 0 ? 'text-sky-300' : 'text-rose-300'}>
+                      {liveWinnerInfo.name.split(' ')[0]}
+                    </strong>{' '}
+                    won Pit #{round.currentTrick.trickNumber} (+{liveStatus.points} pts)!
                   </span>
                   <button
                     type="button"
                     onClick={onSkipTrickDelay}
                     title="Skip wait"
-                    className="ml-1 px-1.5 py-0.2 bg-slate-950/20 hover:bg-slate-950/40 rounded text-[9px] uppercase font-bold flex items-center gap-0.5"
+                    className="ml-1 px-2 py-0.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded text-[10px] uppercase font-black flex items-center gap-0.5 cursor-pointer shadow"
                   >
                     Next <FastForward className="w-2.5 h-2.5" />
                   </button>
                 </div>
               ) : liveWinnerInfo ? (
-                /* Live Pit Leader Banner */
-                <div className="absolute -bottom-3.5 z-20 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-amber-400/60 shadow-md flex items-center gap-1.5 animate-in fade-in">
+                /* Live Pit Leader Banner - Positioned neatly inside arena at bottom */
+                <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-amber-400/60 shadow-md flex items-center gap-1.5 animate-in fade-in whitespace-nowrap">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
                   <span className="text-[10px] font-bold text-slate-300">
                     Winning: <strong className={liveWinnerTeam === 0 ? 'text-sky-300' : 'text-rose-300'}>
@@ -381,6 +384,9 @@ export const TableView: React.FC<TableViewProps> = ({
               {/* Top Card (Played by Top Player) */}
               {trickCardsByPlayer.has(topPlayer) && (
                 <div className="absolute top-1 sm:top-2 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center z-10">
+                  <span className="text-center text-[8.5px] sm:text-xs text-white font-bold leading-none mb-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/90 border border-slate-700/80 shadow">
+                    {getPlayerDisplayName(topPlayer, playerName, roomConfig?.players)}
+                  </span>
                   <CardView
                     card={trickCardsByPlayer.get(topPlayer)!}
                     size="lg"
@@ -388,18 +394,12 @@ export const TableView: React.FC<TableViewProps> = ({
                     showPowerRank={trumpRevealed}
                     isWinning={liveStatus.winningPlayerId === topPlayer}
                   />
-                  <span className="text-center text-[9px] sm:text-xs text-white font-bold leading-none mt-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow">
-                    {getPlayerDisplayName(topPlayer, playerName, roomConfig?.players)}
-                  </span>
                 </div>
               )}
 
               {/* Bottom Card (Played by You - Bottom Player) */}
               {trickCardsByPlayer.has(bottomPlayer) && (
                 <div className="absolute bottom-1 sm:bottom-2 transition-all duration-300 animate-in fade-in zoom-in flex flex-col items-center z-10">
-                  <span className="text-center text-[9px] sm:text-xs text-white font-bold leading-none mb-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow">
-                    {getPlayerDisplayName(bottomPlayer, playerName, roomConfig?.players)}
-                  </span>
                   <CardView
                     card={trickCardsByPlayer.get(bottomPlayer)!}
                     size="lg"
@@ -407,6 +407,9 @@ export const TableView: React.FC<TableViewProps> = ({
                     showPowerRank={trumpRevealed}
                     isWinning={liveStatus.winningPlayerId === bottomPlayer}
                   />
+                  <span className="text-center text-[8.5px] sm:text-xs text-white font-bold leading-none mt-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/90 border border-slate-700/80 shadow">
+                    {getPlayerDisplayName(bottomPlayer, playerName, roomConfig?.players)}
+                  </span>
                 </div>
               )}
 
@@ -420,7 +423,7 @@ export const TableView: React.FC<TableViewProps> = ({
                     showPowerRank={trumpRevealed}
                     isWinning={liveStatus.winningPlayerId === leftPlayer}
                   />
-                  <span className="text-center text-[9px] sm:text-xs text-white font-bold leading-none mt-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow">
+                  <span className="text-center text-[8.5px] sm:text-xs text-white font-bold leading-none mt-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/90 border border-slate-700/80 shadow">
                     {getPlayerDisplayName(leftPlayer, playerName, roomConfig?.players)}
                   </span>
                 </div>
@@ -436,7 +439,7 @@ export const TableView: React.FC<TableViewProps> = ({
                     showPowerRank={trumpRevealed}
                     isWinning={liveStatus.winningPlayerId === rightPlayer}
                   />
-                  <span className="text-center text-[9px] sm:text-xs text-white font-bold leading-none mt-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow">
+                  <span className="text-center text-[8.5px] sm:text-xs text-white font-bold leading-none mt-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/90 border border-slate-700/80 shadow">
                     {getPlayerDisplayName(rightPlayer, playerName, roomConfig?.players)}
                   </span>
                 </div>
@@ -591,17 +594,6 @@ export const TableView: React.FC<TableViewProps> = ({
                 </div>
               )
             )}
-
-          {onOpenMultiplayer && (
-            <button
-              type="button"
-              onClick={onOpenMultiplayer}
-              className="py-1 px-2.5 rounded-lg bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs font-bold shadow flex items-center gap-1 transition cursor-pointer"
-            >
-              <Users className="w-3 h-3" />
-              <span>4-Player Room</span>
-            </button>
-          )}
         </div>
 
         {/* Sitting Out Banner for Teammate */}
