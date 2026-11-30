@@ -313,17 +313,45 @@ export function calculateMarriageTarget(
 
 /**
  * Round Scoring
+ * - Standard Win: +1 point (multiplied by Doubling multiplier)
+ * - All 8-Tricks Bonus: +2 points if the trump-setting team wins all 8 tricks (8 pits)
+ * - Single Hand Challenge:
+ *   - Win (all 8 tricks won alone): +3 points
+ *   - Loss (misses even 1 trick): -3 points
  */
 export function calculateRoundGamePoints(
   biddingTeamPoints: number,
   effectiveTarget: number,
-  multiplier: 1 | 2 | 4
-): { bidderWon: boolean; gamePointsDelta: number } {
+  multiplier: 1 | 2 | 4 = 1,
+  biddingTeamPits?: number,
+  isSingleHand?: boolean,
+  singleHandWon?: boolean
+): {
+  bidderWon: boolean;
+  gamePointsDelta: number;
+  isAllTricksBonus?: boolean;
+  isSingleHand?: boolean;
+} {
+  if (isSingleHand) {
+    const bidderWon = !!singleHandWon;
+    const delta = (bidderWon ? 3 : -3) * multiplier;
+    return {
+      bidderWon,
+      gamePointsDelta: delta,
+      isSingleHand: true,
+    };
+  }
+
   const bidderWon = biddingTeamPoints >= effectiveTarget;
-  const delta = (bidderWon ? 1 : -1) * multiplier;
+  const isAllTricksBonus = bidderWon && biddingTeamPits === 8;
+  const basePoints = isAllTricksBonus ? 2 : 1;
+  const delta = (bidderWon ? basePoints : -1) * multiplier;
+
   return {
     bidderWon,
     gamePointsDelta: delta,
+    isAllTricksBonus,
+    isSingleHand: false,
   };
 }
 

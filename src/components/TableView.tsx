@@ -26,6 +26,7 @@ import {
   FastForward,
   Users,
   Flag,
+  Zap,
 } from 'lucide-react';
 
 interface TableViewProps {
@@ -43,6 +44,7 @@ interface TableViewProps {
   onSkipTrickDelay: () => void;
   onOpenMultiplayer?: () => void;
   onOpenConcedeModal?: () => void;
+  onToggleSingleHand?: (isSingleHand: boolean) => void;
 }
 
 export const TableView: React.FC<TableViewProps> = ({
@@ -60,6 +62,7 @@ export const TableView: React.FC<TableViewProps> = ({
   onSkipTrickDelay,
   onOpenMultiplayer,
   onOpenConcedeModal,
+  onToggleSingleHand,
 }) => {
   // Rotate seats around myPlayerId so the current user is ALWAYS at the bottom ("You")
   const bottomPlayer = myPlayerId;
@@ -67,10 +70,22 @@ export const TableView: React.FC<TableViewProps> = ({
   const leftPlayer = ((myPlayerId + 3) % 4) as PlayerId;
   const rightPlayer = ((myPlayerId + 1) % 4) as PlayerId;
 
+  const isSingleHand = !!round.isSingleHand;
+  const singleHandPlayer = round.singleHandPlayerId ?? round.highestBidder;
+  const singleHandTeammate =
+    singleHandPlayer !== null && singleHandPlayer !== undefined
+      ? (((singleHandPlayer + 2) % 4) as PlayerId)
+      : null;
+  const isMySittingOut = isSingleHand && bottomPlayer === singleHandTeammate;
+
   const myHand = round.hands[bottomPlayer];
   const ledSuit =
     round.currentTrick.cards.length > 0 ? round.currentTrick.cards[0].card.suit : null;
-  const isMyTurn = round.currentTurn === bottomPlayer && round.phase === 'TRICK_PLAY' && !isTrickClearing;
+  const isMyTurn =
+    !isMySittingOut &&
+    round.currentTurn === bottomPlayer &&
+    round.phase === 'TRICK_PLAY' &&
+    !isTrickClearing;
   const trumpRevealed = round.trumpRevealed;
   const trumpSuit = round.trumpSuit;
   const mode = round.gameMode || 'FORWARD';
@@ -258,6 +273,7 @@ export const TableView: React.FC<TableViewProps> = ({
           playerName={getPlayerDisplayName(topPlayer, playerName, roomConfig?.players)}
           isHuman={!!roomConfig?.players[topPlayer]}
           biddingPhase={round.phase === 'BIDDING'}
+          isSittingOut={isSingleHand && topPlayer === singleHandTeammate}
           biddingStatus={{
             isCurrentBidder: round.bidding.currentBidderIndex === topPlayer,
             hasPassed: round.bidding.passedPlayers.includes(topPlayer),
@@ -266,7 +282,7 @@ export const TableView: React.FC<TableViewProps> = ({
           }}
         />
         {/* Top Hand (Face Down) */}
-        <div className="flex -space-x-6 sm:-space-x-8 py-0.5">
+        <div className={`flex -space-x-6 sm:-space-x-8 py-0.5 ${isSingleHand && topPlayer === singleHandTeammate ? 'opacity-30 pointer-events-none' : ''}`}>
           {round.hands[topPlayer].map((c, idx) => (
             <CardView key={c.id || idx} isFaceDown={true} size="xs" />
           ))}
@@ -290,6 +306,7 @@ export const TableView: React.FC<TableViewProps> = ({
             isHuman={!!roomConfig?.players[leftPlayer]}
             biddingPhase={round.phase === 'BIDDING'}
             compactOnMobile={true}
+            isSittingOut={isSingleHand && leftPlayer === singleHandTeammate}
             biddingStatus={{
               isCurrentBidder: round.bidding.currentBidderIndex === leftPlayer,
               hasPassed: round.bidding.passedPlayers.includes(leftPlayer),
@@ -297,7 +314,7 @@ export const TableView: React.FC<TableViewProps> = ({
               isHighestBidder: round.bidding.highestBidder === leftPlayer,
             }}
           />
-          <div className="flex flex-col -space-y-11 sm:-space-y-13 py-0.5">
+          <div className={`flex flex-col -space-y-11 sm:-space-y-13 py-0.5 ${isSingleHand && leftPlayer === singleHandTeammate ? 'opacity-30 pointer-events-none' : ''}`}>
             {round.hands[leftPlayer].map((c, idx) => (
               <CardView key={c.id || idx} isFaceDown={true} size="xs" />
             ))}
@@ -444,6 +461,7 @@ export const TableView: React.FC<TableViewProps> = ({
             isHuman={!!roomConfig?.players[rightPlayer]}
             biddingPhase={round.phase === 'BIDDING'}
             compactOnMobile={true}
+            isSittingOut={isSingleHand && rightPlayer === singleHandTeammate}
             biddingStatus={{
               isCurrentBidder: round.bidding.currentBidderIndex === rightPlayer,
               hasPassed: round.bidding.passedPlayers.includes(rightPlayer),
@@ -451,13 +469,21 @@ export const TableView: React.FC<TableViewProps> = ({
               isHighestBidder: round.bidding.highestBidder === rightPlayer,
             }}
           />
-          <div className="flex flex-col -space-y-11 sm:-space-y-13 py-0.5">
+          <div className={`flex flex-col -space-y-11 sm:-space-y-13 py-0.5 ${isSingleHand && rightPlayer === singleHandTeammate ? 'opacity-30 pointer-events-none' : ''}`}>
             {round.hands[rightPlayer].map((c, idx) => (
               <CardView key={c.id || idx} isFaceDown={true} size="xs" />
             ))}
           </div>
         </div>
       </div>
+
+      {/* Single Hand Active Banner Across Table */}
+      {isSingleHand && (
+        <div className="absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] sm:text-xs font-black shadow-lg flex items-center gap-1.5 animate-in fade-in">
+          <Zap className="w-3.5 h-3.5 fill-current text-amber-400 animate-pulse" />
+          <span>Single Hand Challenge: {round.highestBidder !== null ? getPlayerDisplayName(round.highestBidder, playerName, roomConfig?.players) : 'Bidder'} must win all 8 tricks (+3 / -3 pts)</span>
+        </div>
+      )}
 
       {/* BOTTOM: You (Bottom Player) */}
       <div className="relative z-10 w-full flex flex-col items-center gap-1 mt-auto shrink-0 pb-1">
@@ -535,6 +561,37 @@ export const TableView: React.FC<TableViewProps> = ({
             Sort Hand
           </button>
 
+          {/* Pre-Round Single Hand Activation Button for Bidder */}
+          {round.phase === 'TRICK_PLAY' &&
+            round.currentTrick.trickNumber === 1 &&
+            round.currentTrick.cards.length === 0 &&
+            round.highestBidder === bottomPlayer &&
+            onToggleSingleHand && (
+              !isSingleHand ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleSingleHand(true)}
+                  className="py-1 px-3 rounded-lg bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs shadow-xl border border-yellow-200 animate-pulse flex items-center gap-1 cursor-pointer transition active:scale-95"
+                  title="Challenge Single Hand: Teammate sits out; win all 8 tricks alone (+3 pts / -3 pts)"
+                >
+                  <Zap className="w-3.5 h-3.5 fill-current" />
+                  <span>⚡ Single Hand (+3 / -3)</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-1 bg-amber-500/20 border border-amber-400/60 rounded-lg px-2.5 py-1 text-xs text-amber-300 font-bold shadow">
+                  <Zap className="w-3.5 h-3.5 fill-current text-amber-400" />
+                  <span>Single Hand Active (+3/-3)</span>
+                  <button
+                    type="button"
+                    onClick={() => onToggleSingleHand(false)}
+                    className="ml-1.5 px-1.5 py-0.2 bg-slate-900 hover:bg-slate-800 rounded text-[10px] text-slate-300 font-semibold border border-slate-700 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )
+            )}
+
           {onOpenMultiplayer && (
             <button
               type="button"
@@ -546,6 +603,14 @@ export const TableView: React.FC<TableViewProps> = ({
             </button>
           )}
         </div>
+
+        {/* Sitting Out Banner for Teammate */}
+        {isMySittingOut && (
+          <div className="px-3.5 py-1.5 rounded-2xl bg-purple-950/90 border border-purple-500/60 text-purple-200 text-xs font-bold shadow-lg flex items-center gap-2 mb-1 animate-in fade-in">
+            <span className="text-base">💤</span>
+            <span>আপনি এই রাউন্ডে বসে আছেন (একক হাত): আপনার টিমমেট একাই ৮টি ট্রিক জেতার চ্যালেঞ্জ নিয়েছেন!</span>
+          </div>
+        )}
 
         {/* Mandatory Trump Notice */}
         {isMyTurn && isMandatoryTrump && trumpSuit && myHand.some((c) => c.suit === trumpSuit) && (
@@ -562,7 +627,7 @@ export const TableView: React.FC<TableViewProps> = ({
               : myHand.length <= 6
               ? '-space-x-4 sm:-space-x-3'
               : '-space-x-5 sm:-space-x-4 md:-space-x-3'
-          } transition-all duration-200 py-1 px-2 sm:px-4 max-w-full justify-center items-center overflow-visible`}
+          } ${isMySittingOut ? 'opacity-40 grayscale pointer-events-none select-none' : ''} transition-all duration-200 py-1 px-2 sm:px-4 max-w-full justify-center items-center overflow-visible`}
         >
           {myHand.map((card) => {
             const playable =
@@ -601,6 +666,7 @@ export const TableView: React.FC<TableViewProps> = ({
           roundScore={round.roundScore}
           playerName={getPlayerDisplayName(bottomPlayer, playerName, roomConfig?.players)}
           biddingPhase={round.phase === 'BIDDING'}
+          isSittingOut={isMySittingOut}
           biddingStatus={{
             isCurrentBidder: round.bidding.currentBidderIndex === bottomPlayer,
             hasPassed: round.bidding.passedPlayers.includes(bottomPlayer),
@@ -636,6 +702,7 @@ interface PlayerBadgeProps {
   roundScore?: RoundState['roundScore'];
   biddingPhase?: boolean;
   compactOnMobile?: boolean;
+  isSittingOut?: boolean;
   biddingStatus?: {
     isCurrentBidder: boolean;
     hasPassed: boolean;
@@ -656,6 +723,7 @@ const PlayerBadge: React.FC<PlayerBadgeProps> = ({
   biddingPhase = false,
   biddingStatus,
   compactOnMobile = false,
+  isSittingOut = false,
 }) => {
   const info = PLAYER_CONFIGS[playerId];
   const displayName = playerName || info.name;
@@ -670,7 +738,9 @@ const PlayerBadge: React.FC<PlayerBadgeProps> = ({
           compactOnMobile ? 'max-w-[68px] sm:max-w-none text-center' : ''
         }
         ${
-          biddingPhase && biddingStatus?.isCurrentBidder
+          isSittingOut
+            ? 'opacity-60 bg-slate-950/70 border border-purple-900/40'
+            : biddingPhase && biddingStatus?.isCurrentBidder
             ? 'ring-2 ring-amber-400 bg-slate-900 shadow-[0_0_15px_rgba(251,191,36,0.6)] scale-105 animate-pulse'
             : isCurrentTurn
             ? 'ring-2 ring-amber-400 bg-slate-900 shadow-[0_0_12px_rgba(251,191,36,0.5)] scale-102'

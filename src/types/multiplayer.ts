@@ -32,13 +32,16 @@ export type ClientAction =
       selectedSuit: Suit | null;
       mode: GameMode;
       indicatorCard: Card | null;
+      isSingleHand?: boolean;
     }
   | {
       type: 'CONFIRM_SEVENTH_CARD';
       playerId: PlayerId;
       chosenCard: Card;
       mode: GameMode;
+      isSingleHand?: boolean;
     }
+  | { type: 'TOGGLE_SINGLE_HAND'; playerId: PlayerId; isSingleHand: boolean }
   | { type: 'CANCEL_ROUND_SEVENTH_CARD'; playerId: PlayerId }
   | { type: 'CONTINUE_FROM_ZERO_POINTS'; playerId: PlayerId }
   | { type: 'CONCEDE_ROUND'; playerId: PlayerId }

@@ -15,6 +15,8 @@ import {
   Dice5,
   ArrowUpRight,
   Flame,
+  Check,
+  Zap,
 } from 'lucide-react';
 
 export const SUIT_DISPLAY: Record<
@@ -35,7 +37,8 @@ interface TrumpSelectionModalProps {
     selectionMode: TrumpSelectionMode,
     trumpSuit: Suit | null,
     gameMode: GameMode,
-    indicatorCard: Card | null
+    indicatorCard: Card | null,
+    isSingleHand?: boolean
   ) => void;
 }
 
@@ -49,6 +52,7 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
   const [activeTab, setActiveTab] = useState<TrumpSelectionMode>('FORWARD_STANDARD');
   const [selectedCardId, setSelectedCardId] = useState<string>(hand[0]?.id || '');
   const [selectedSuit, setSelectedSuit] = useState<Suit>('spades');
+  const [isSingleHand, setIsSingleHand] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
@@ -58,15 +62,15 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
 
   const handleConfirm = () => {
     if (activeTab === 'FORWARD_STANDARD') {
-      onConfirm('FORWARD_STANDARD', selectedSuit, 'FORWARD', null);
+      onConfirm('FORWARD_STANDARD', selectedSuit, 'FORWARD', null, isSingleHand);
     } else if (activeTab === 'REVERSE_MODE') {
-      onConfirm('REVERSE_MODE', selectedSuit, 'REVERSE', null);
+      onConfirm('REVERSE_MODE', selectedSuit, 'REVERSE', null, isSingleHand);
     } else if (activeTab === 'FORWARD_JOKER') {
-      onConfirm('FORWARD_JOKER', null, 'FORWARD', null);
+      onConfirm('FORWARD_JOKER', null, 'FORWARD', null, isSingleHand);
     } else if (activeTab === 'REVERSE_JOKER') {
-      onConfirm('REVERSE_JOKER', null, 'REVERSE', null);
+      onConfirm('REVERSE_JOKER', null, 'REVERSE', null, isSingleHand);
     } else if (activeTab === 'SEVENTH_CARD') {
-      onConfirm('SEVENTH_CARD', null, 'FORWARD', null);
+      onConfirm('SEVENTH_CARD', null, 'FORWARD', null, isSingleHand);
     }
   };
 
@@ -464,14 +468,77 @@ export const TrumpSelectionModal: React.FC<TrumpSelectionModalProps> = ({
           </div>
         )}
 
+        {/* Single Hand Challenge Option */}
+        <div
+          onClick={() => setIsSingleHand(!isSingleHand)}
+          className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 select-none ${
+            isSingleHand
+              ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-lg shadow-amber-500/10'
+              : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-base transition-colors shrink-0 ${
+                isSingleHand ? 'bg-amber-400 text-slate-950 shadow-md' : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              <Zap className="w-5 h-5 fill-current" />
+            </div>
+            <div className="flex flex-col text-left">
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-black text-white">
+                  Single Hand Mode (একক হাত)
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                    isSingleHand
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {isSingleHand ? 'Active' : 'Optional'}
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-400 leading-tight mt-0.5">
+                টিমমেট বসে থাকবে। একাই সবকটি (৮টি) ট্রিক জিতলে{' '}
+                <strong className="text-amber-300 font-bold">+৩ পয়েন্ট</strong>। ১টি ট্রিক মিস করলেই{' '}
+                <strong className="text-rose-400 font-bold">-৩ পয়েন্ট</strong>।
+              </span>
+            </div>
+          </div>
+          <div
+            className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all shrink-0 ${
+              isSingleHand
+                ? 'bg-amber-400 border-amber-400 text-slate-950'
+                : 'border-slate-700 bg-slate-900'
+            }`}
+          >
+            {isSingleHand && <Check className="w-4 h-4 stroke-[3]" />}
+          </div>
+        </div>
+
         {/* Confirm Button */}
         <button
           type="button"
           onClick={handleConfirm}
-          className="w-full py-3.5 px-4 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm rounded-2xl shadow-xl transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer mt-1"
+          className={`w-full py-3.5 px-4 font-black text-sm rounded-2xl shadow-xl transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer mt-1 ${
+            isSingleHand
+              ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 hover:to-yellow-200 text-slate-950 ring-2 ring-amber-300 shadow-amber-400/20'
+              : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950'
+          }`}
         >
-          <Sparkles className="w-4 h-4" />
-          Confirm Mode &amp; Deal Remaining Cards
+          {isSingleHand ? (
+            <>
+              <Zap className="w-4 h-4 fill-current text-slate-950 animate-bounce" />
+              <span>Start Single Hand Match (+3 / -3 Challenge)</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4" />
+              <span>Confirm Mode &amp; Deal Remaining Cards</span>
+            </>
+          )}
         </button>
       </div>
     </div>

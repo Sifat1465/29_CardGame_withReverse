@@ -120,6 +120,9 @@ export interface RoundState {
   secondBatchCards?: Card[]; // The 4 cards dealt to bidder in the 2nd batch (for 7th Card selection)
   pendingFullHands?: Record<PlayerId, Card[]>; // Full 8-card hands waiting to be dealt once 7th card trump is confirmed
   
+  isSingleHand?: boolean; // Single Hand challenge: partner sits out; bidder must win all 8 tricks alone (+3/-3 pts)
+  singleHandPlayerId?: PlayerId | null;
+
   trumpRevealed: boolean;
   trumpRevealedBy: PlayerId | null;
   trumpRevealedInTrick: number | null;

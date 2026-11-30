@@ -12,6 +12,8 @@ import {
   Ban,
   ArrowRight,
   Lock,
+  Check,
+  Zap,
 } from 'lucide-react';
 
 interface SeventhCardModalProps {
@@ -19,7 +21,7 @@ interface SeventhCardModalProps {
   firstHandCards?: Card[];
   secondBatchCards: Card[];
   highestBid: number;
-  onConfirm: (chosenCard: Card, mode: GameMode) => void;
+  onConfirm: (chosenCard: Card, mode: GameMode, isSingleHand?: boolean) => void;
   onCancelRound: () => void;
 }
 
@@ -33,12 +35,14 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
 }) => {
   const [inspectedCardId, setInspectedCardId] = useState<string | null>(null);
   const [selectedMode, setSelectedMode] = useState<GameMode>('FORWARD');
+  const [isSingleHand, setIsSingleHand] = useState<boolean>(false);
 
   // Reset selection when modal opens
   useEffect(() => {
     if (isOpen) {
       setInspectedCardId(null);
       setSelectedMode('FORWARD');
+      setIsSingleHand(false);
     }
   }, [isOpen]);
 
@@ -227,6 +231,48 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
               </div>
             </div>
 
+            {/* Single Hand Challenge Option */}
+            <div
+              onClick={() => setIsSingleHand(!isSingleHand)}
+              className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 select-none ${
+                isSingleHand
+                  ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-md shadow-amber-500/10'
+                  : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm transition-colors shrink-0 ${
+                    isSingleHand ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  <Zap className="w-4 h-4 fill-current" />
+                </div>
+                <div className="flex flex-col text-left">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-black text-white">Single Hand Mode (একক হাত)</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[8px] font-black uppercase tracking-wider ${
+                        isSingleHand ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {isSingleHand ? 'Active' : 'Optional'}
+                    </span>
+                  </div>
+                  <span className="text-[10.5px] text-slate-400 leading-tight">
+                    পার্টনার বসে থাকবে। একাই ৮টি ট্রিক জিতলে <strong className="text-amber-300">+৩</strong>, ১টি মিসেই <strong className="text-rose-400">-৩</strong>।
+                  </span>
+                </div>
+              </div>
+              <div
+                className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all shrink-0 ${
+                  isSingleHand ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-slate-700 bg-slate-900'
+                }`}
+              >
+                {isSingleHand && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+              </div>
+            </div>
+
             {/* Point Card vs Zero-Point in Trump Suit Rule Banner & Buttons */}
             {hasTrumpPointCardInOther7 ? (
               /* Case 1: Trump Suit Point Card in other 7 cards -> Game must continue! */
@@ -240,11 +286,24 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => onConfirm(inspectedCard, selectedMode)}
-                  className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={() => onConfirm(inspectedCard, selectedMode, isSingleHand)}
+                  className={`w-full py-3.5 px-4 font-black text-sm rounded-xl shadow-lg transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer ${
+                    isSingleHand
+                      ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 text-slate-950'
+                      : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950'
+                  }`}
                 >
-                  <span>Confirm Trump &amp; Start Play ({selectedMode === 'REVERSE' ? "Reverse '2'" : "Forward '3'"})</span>
-                  <ArrowRight className="w-4 h-4" />
+                  {isSingleHand ? (
+                    <>
+                      <Zap className="w-4 h-4 fill-current" />
+                      <span>Start Single Hand Match (+3 / -3 Challenge)</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Confirm Trump &amp; Start Play ({selectedMode === 'REVERSE' ? "Reverse '2'" : "Forward '3'"})</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
               </div>
             ) : (
@@ -263,7 +322,7 @@ export const SeventhCardModal: React.FC<SeventhCardModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => onConfirm(inspectedCard, selectedMode)}
+                    onClick={() => onConfirm(inspectedCard, selectedMode, isSingleHand)}
                     className="py-3 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs rounded-xl border border-slate-700 transition cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <span>Play &amp; Start Match</span>

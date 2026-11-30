@@ -74,14 +74,19 @@ export const RANK_ORDER_REVERSE: Record<Rank, number> = {
 /**
  * Sort cards cleanly by suit (all hearts together, all spades together, etc.)
  * and within each suit in rank hierarchy order.
+ * 
+ * CRITICAL RULE (Bug Fix):
+ * Visual hand-sorting order must strictly remain in standard high-to-low order
+ * (J > 9 > A > 10 > K > Q > 8 > 7) for both user and opponents/AI, even when Reverse
+ * mode is active, so opponents cannot deduce the secret mode from the hand alignment.
+ * Only trick-winning evaluation uses reverse card hierarchy, not the hand display sorting.
  */
-export function sortHand(cards: Card[], mode: GameMode = 'FORWARD'): Card[] {
-  const rankOrder = mode === 'REVERSE' ? RANK_ORDER_REVERSE : RANK_ORDER_FORWARD;
+export function sortHand(cards: Card[], _mode: GameMode = 'FORWARD'): Card[] {
   return [...cards].sort((a, b) => {
     if (a.suit !== b.suit) {
       return SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit];
     }
-    return rankOrder[a.rank] - rankOrder[b.rank];
+    return RANK_ORDER_FORWARD[a.rank] - RANK_ORDER_FORWARD[b.rank];
   });
 }
 

@@ -506,6 +506,88 @@ describe('Mandatory Trump Play on Reveal vs. Optional on Subsequent Turns', () =
   });
 });
 
+describe('Hand Sorting Consistency (Bug Fix: Never Reveal Reverse in Hand)', () => {
+  it('keeps hand sorting strictly in standard high-to-low order (J > 9 > A > 10 > K > Q > 8 > 7) even when mode is REVERSE', () => {
+    const unsortedHand: Card[] = [
+      { id: 'h-7', suit: 'hearts', rank: '7', points: 0 },
+      { id: 'h-j', suit: 'hearts', rank: 'J', points: 3 },
+      { id: 'h-q', suit: 'hearts', rank: 'Q', points: 0 },
+      { id: 'h-9', suit: 'hearts', rank: '9', points: 2 },
+      { id: 'h-k', suit: 'hearts', rank: 'K', points: 0 },
+      { id: 'h-10', suit: 'hearts', rank: '10', points: 1 },
+      { id: 'h-a', suit: 'hearts', rank: 'A', points: 1 },
+      { id: 'h-8', suit: 'hearts', rank: '8', points: 0 },
+    ];
+
+    const sortedForward = sortHand(unsortedHand, 'FORWARD');
+    const sortedReverse = sortHand(unsortedHand, 'REVERSE');
+
+    const expectedRanks = ['J', '9', 'A', '10', 'K', 'Q', '8', '7'];
+
+    expect(sortedForward.map((c) => c.rank)).toEqual(expectedRanks);
+    // Reverse mode MUST NOT reverse visual hand sorting! Opponents must not be able to deduce Reverse mode from hand layout!
+    expect(sortedReverse.map((c) => c.rank)).toEqual(expectedRanks);
+  });
+});
+
+describe('8-Tricks (All-Tricks) Bonus Scoring', () => {
+  it('awards +1 point for normal win when trump-setting team wins fewer than 8 tricks', () => {
+    // Bidder met target with 6 pits (not all 8)
+    const result = calculateRoundGamePoints(18, 16, 1, 6);
+    expect(result.bidderWon).toBe(true);
+    expect(result.isAllTricksBonus).toBe(false);
+    expect(result.gamePointsDelta).toBe(1);
+  });
+
+  it('awards +2 points (All-Tricks Bonus) when trump-setting team wins all 8 tricks', () => {
+    // Bidder won all 8 tricks (8 pits)
+    const result = calculateRoundGamePoints(24, 16, 1, 8);
+    expect(result.bidderWon).toBe(true);
+    expect(result.isAllTricksBonus).toBe(true);
+    expect(result.gamePointsDelta).toBe(2);
+  });
+
+  it('multiplies All-Tricks bonus by stakes multiplier (e.g. +4 points if doubled)', () => {
+    const resultDoubled = calculateRoundGamePoints(28, 20, 2, 8);
+    expect(resultDoubled.bidderWon).toBe(true);
+    expect(resultDoubled.isAllTricksBonus).toBe(true);
+    expect(resultDoubled.gamePointsDelta).toBe(4); // 2 * 2 = 4
+  });
+
+  it('deducts -1 point when bidding team fails target (or multiplied if doubled)', () => {
+    const resultLost = calculateRoundGamePoints(14, 16, 1, 4);
+    expect(resultLost.bidderWon).toBe(false);
+    expect(resultLost.gamePointsDelta).toBe(-1);
+
+    const resultLostDoubled = calculateRoundGamePoints(14, 16, 2, 4);
+    expect(resultLostDoubled.gamePointsDelta).toBe(-2);
+  });
+});
+
+describe('Single Hand Mode Scoring', () => {
+  it('awards +3 points when Single Hand player wins all 8 tricks alone', () => {
+    const result = calculateRoundGamePoints(28, 16, 1, 8, true, true);
+    expect(result.bidderWon).toBe(true);
+    expect(result.isSingleHand).toBe(true);
+    expect(result.gamePointsDelta).toBe(3);
+  });
+
+  it('deducts -3 points when Single Hand player misses even 1 trick', () => {
+    const result = calculateRoundGamePoints(20, 16, 1, 7, true, false);
+    expect(result.bidderWon).toBe(false);
+    expect(result.isSingleHand).toBe(true);
+    expect(result.gamePointsDelta).toBe(-3);
+  });
+
+  it('multiplies Single Hand points when doubled (+6 on win, -6 on loss)', () => {
+    const winDoubled = calculateRoundGamePoints(28, 16, 2, 8, true, true);
+    expect(winDoubled.gamePointsDelta).toBe(6);
+
+    const loseDoubled = calculateRoundGamePoints(10, 16, 2, 3, true, false);
+    expect(loseDoubled.gamePointsDelta).toBe(-6);
+  });
+});
+
 describe('Player Seating & Relationships (Teammate vs Opponents)', () => {
   it('correctly identifies South as YOU, North as TEAMMATE, East & West as OPPONENT for Seat 0', () => {
     // When mySeat is 0 (South):

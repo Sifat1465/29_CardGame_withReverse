@@ -1,7 +1,7 @@
 import React from 'react';
 import { PlayerId, RoundState, TeamId } from '../types/game';
-import { PLAYER_CONFIGS } from '../logic/rules';
-import { Award, ArrowRight, CheckCircle2, XCircle, Swords, Flame } from 'lucide-react';
+import { PLAYER_CONFIGS, calculateRoundGamePoints } from '../logic/rules';
+import { Award, ArrowRight, CheckCircle2, XCircle, Swords, Flame, Zap, Trophy } from 'lucide-react';
 
 interface RoundEndModalProps {
   isOpen: boolean;
@@ -19,10 +19,41 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
   const bidder = round.highestBidder !== null ? PLAYER_CONFIGS[round.highestBidder] : null;
   const isBidderTeam0 = round.biddingTeam === 0;
   const bidderPoints = isBidderTeam0 ? round.roundScore.team0Points : round.roundScore.team1Points;
+  const bidderPits = isBidderTeam0 ? round.roundScore.team0Pits : round.roundScore.team1Pits;
   const target = round.effectiveTarget;
-  const targetMet = bidderPoints >= target;
   const multiplier = round.doubling.multiplier;
-  const delta = (targetMet ? 1 : -1) * multiplier;
+
+  const roundResult = calculateRoundGamePoints(
+    bidderPoints,
+    target,
+    multiplier,
+    bidderPits,
+    round.isSingleHand,
+    round.isSingleHand ? bidderPits === 8 : undefined
+  );
+
+  const targetMet = roundResult.bidderWon;
+  const delta = roundResult.gamePointsDelta;
+
+  const title = round.isSingleHand
+    ? targetMet
+      ? 'Single Hand Victory!'
+      : 'Single Hand Failed!'
+    : roundResult.isAllTricksBonus
+    ? 'All 8 Tricks Bonus!'
+    : targetMet
+    ? 'Target Achieved!'
+    : 'Target Failed (Set)!';
+
+  const subtitle = round.isSingleHand
+    ? targetMet
+      ? 'Won all 8 tricks alone (+3 Game Points)!'
+      : 'Missed winning all 8 tricks (-3 Game Points).'
+    : roundResult.isAllTricksBonus
+    ? 'Won all 8 pits! Awarded +2 Game Points instead of +1.'
+    : targetMet
+    ? `Target of ${target} pts successfully reached.`
+    : `Failed to reach target of ${target} pts.`;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
@@ -36,19 +67,31 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
                   : 'bg-rose-500/20 text-rose-400 border border-rose-400/30'
               }`}
             >
-              {targetMet ? <CheckCircle2 className="w-6 h-6" /> : <XCircle className="w-6 h-6" />}
+              {round.isSingleHand ? (
+                targetMet ? <Trophy className="w-6 h-6 text-amber-400" /> : <XCircle className="w-6 h-6" />
+              ) : targetMet ? (
+                <CheckCircle2 className="w-6 h-6" />
+              ) : (
+                <XCircle className="w-6 h-6" />
+              )}
             </div>
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                Round Finished
+                {round.isSingleHand ? 'Single Hand Challenge' : 'Round Finished'}
               </span>
               <h2 className="text-xl font-black font-serif text-white">
-                {targetMet ? 'Target Achieved!' : 'Target Failed (Set)!'}
+                {title}
               </h2>
+              <p className="text-[11px] text-slate-400 font-medium">{subtitle}</p>
             </div>
           </div>
 
-          {multiplier > 1 && (
+          {round.isSingleHand ? (
+            <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-black flex items-center gap-1">
+              <Zap className="w-3.5 h-3.5 fill-current" />
+              SOLO 8-PIT
+            </span>
+          ) : multiplier > 1 && (
             <span className="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-400/30 text-xs font-black flex items-center gap-1">
               {multiplier === 2 ? <Swords className="w-3.5 h-3.5" /> : <Flame className="w-3.5 h-3.5" />}
               {multiplier}X STAKES
@@ -117,6 +160,23 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
               {round.gameMode === 'REVERSE' ? '⚡ Reverse Mode (Indicator 2)' : '✨ Forward Mode (Indicator 3)'}
             </span>
           </div>
+          {round.isSingleHand ? (
+            <div className="flex justify-between items-center">
+              <span className="text-slate-400">Challenge Mode:</span>
+              <span className="font-bold text-amber-300 flex items-center gap-1">
+                <Zap className="w-3 h-3 fill-current" />
+                <span>Single Hand (Solo 8-Trick Challenge)</span>
+              </span>
+            </div>
+          ) : roundResult.isAllTricksBonus ? (
+            <div className="flex justify-between items-center">
+              <span className="text-slate-400">Special Bonus:</span>
+              <span className="font-bold text-yellow-300 flex items-center gap-1">
+                <Award className="w-3.5 h-3.5" />
+                <span>All 8 Tricks Bonus (+2 Game Points)</span>
+              </span>
+            </div>
+          ) : null}
           <div className="flex justify-between items-center pt-1 border-t border-slate-800">
             <span className="text-slate-300 font-bold">Game Points Delta:</span>
             <span
