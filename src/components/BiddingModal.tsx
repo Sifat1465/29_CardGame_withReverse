@@ -99,11 +99,11 @@ export const BiddingModal: React.FC<BiddingModalProps> = ({
           <div className="flex items-center gap-1.5 truncate">
             <span className="text-sky-300 font-bold flex items-center gap-1">
               <span>🤝 Team:</span>
-              <strong className="text-white">You (South)</strong> + <strong className="text-sky-200">{partnerName} (North)</strong>
+              <strong className="text-white">You</strong> + <strong className="text-sky-200">{partnerName}</strong>
             </span>
           </div>
           <div className="text-rose-300 font-bold shrink-0 ml-2">
-            <span>⚔️ Opponents:</span> <span className="text-rose-200">{eastName} &amp; {westName}</span>
+            <span>⚔️ Opp:</span> <span className="text-rose-200">{eastName} &amp; {westName}</span>
           </div>
         </div>
 

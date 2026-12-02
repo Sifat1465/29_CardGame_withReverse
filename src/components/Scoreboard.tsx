@@ -1,6 +1,7 @@
 import React from 'react';
 import { GameMode, MatchScore, PlayerId, RoundState, Suit, TeamId } from '../types/game';
-import { PLAYER_CONFIGS } from '../logic/rules';
+import { RoomConfig } from '../types/multiplayer';
+import { getPlayerDisplayName, getPlayerTeam } from '../logic/rules';
 import { SUIT_DISPLAY } from './TrumpSelectionModal';
 import {
   Trophy,
@@ -27,6 +28,8 @@ interface ScoreboardProps {
   isMuted: boolean;
   isInRoom?: boolean;
   roomCode?: string | null;
+  myPlayerId?: PlayerId;
+  roomConfig?: RoomConfig | null;
   onToggleMute: () => void;
   onOpenRules: () => void;
   onOpenHistory: () => void;
@@ -41,6 +44,8 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
   isMuted,
   isInRoom = false,
   roomCode = null,
+  myPlayerId = 0,
+  roomConfig = null,
   onToggleMute,
   onOpenRules,
   onOpenHistory,
@@ -48,8 +53,16 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
   onOpenMultiplayer,
   onGoHome,
 }) => {
-  const bidder = round.highestBidder !== null ? PLAYER_CONFIGS[round.highestBidder] : null;
+  const bidderName =
+    round.highestBidder !== null
+      ? getPlayerDisplayName(round.highestBidder, undefined, roomConfig?.players)
+      : null;
   const trumpInfo = round.trumpSuit ? SUIT_DISPLAY[round.trumpSuit] : null;
+  const myTeam = getPlayerTeam(myPlayerId);
+  const p0Name = getPlayerDisplayName(0, undefined, roomConfig?.players).split(' ')[0];
+  const p2Name = getPlayerDisplayName(2, undefined, roomConfig?.players).split(' ')[0];
+  const p1Name = getPlayerDisplayName(1, undefined, roomConfig?.players).split(' ')[0];
+  const p3Name = getPlayerDisplayName(3, undefined, roomConfig?.players).split(' ')[0];
 
   return (
     <header className="w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-3 z-20">
@@ -81,7 +94,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-sky-400" />
               <span className="text-[10px] font-bold text-sky-400 uppercase tracking-wider">
-                Team 1 (You &amp; North)
+                {myTeam === 0 ? `Your Team (${p0Name} & ${p2Name})` : `Team 1 (${p0Name} & ${p2Name})`}
               </span>
             </div>
             <div className="flex items-baseline gap-1.5 mt-0.5">
@@ -109,7 +122,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-rose-400" />
               <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider">
-                Team 2 (East &amp; West)
+                {myTeam === 1 ? `Your Team (${p1Name} & ${p3Name})` : `Team 2 (${p1Name} & ${p3Name})`}
               </span>
             </div>
             <div className="flex items-baseline gap-1.5 mt-0.5">
@@ -152,13 +165,13 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
             </span>
           </div>
 
-          {bidder && (
+          {bidderName && (
             <>
               <div className="h-5 w-px bg-slate-800" />
               <div>
                 <span className="text-[9px] text-slate-400 block uppercase font-bold leading-none">Bidder</span>
                 <span className="font-bold text-slate-300 text-xs truncate max-w-[90px] block">
-                  {bidder.name.split(' ')[0]}
+                  {bidderName.split(' ')[0]}
                 </span>
               </div>
             </>

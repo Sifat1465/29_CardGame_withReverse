@@ -154,7 +154,11 @@ export function App() {
   const clientManagerRef = useRef<ClientNetworkManager | null>(null);
   const roomConfigRef = useRef<RoomConfig | null>(null);
   const roundRef = useRef<RoundState>(round);
+  const matchScoreRef = useRef<MatchScore>(matchScore);
+  const deckRemainingRef = useRef<Card[]>(deckRemaining);
   const isTrickClearingRef = useRef<boolean>(isTrickClearing);
+  const prevTrumpRevealedRef = useRef<boolean>(false);
+  const prevMarriageDeclaredRef = useRef<boolean>(false);
   const onClientActionRef = useRef<(conn: any, action: ClientAction) => void>(() => {});
 
   useEffect(() => {
@@ -162,8 +166,101 @@ export function App() {
   }, [round]);
 
   useEffect(() => {
+    matchScoreRef.current = matchScore;
+  }, [matchScore]);
+
+  useEffect(() => {
+    deckRemainingRef.current = deckRemaining;
+  }, [deckRemaining]);
+
+  useEffect(() => {
     isTrickClearingRef.current = isTrickClearing;
   }, [isTrickClearing]);
+
+  // Keep RoundEnd, GameOver, Reveal, and Marriage banners synchronized across Host & Clients
+  useEffect(() => {
+    if (round.phase === 'ROUND_OVER') {
+      setIsRoundEndOpen(true);
+      setIsGameOverOpen(false);
+    } else if (round.phase === 'MATCH_OVER') {
+      setIsRoundEndOpen(false);
+      const check = checkMatchWinner(matchScore.team0GamePoints, matchScore.team1GamePoints);
+      setWinningTeam(check.winningTeam);
+      setIsGameOverOpen(true);
+    } else {
+      setIsRoundEndOpen(false);
+      setIsGameOverOpen(false);
+    }
+
+    if (round.tricks.length > 0) {
+      setLastCompletedTrick(round.tricks[round.tricks.length - 1]);
+    } else if (round.phase === 'BIDDING') {
+      setLastCompletedTrick(null);
+    }
+  }, [round.phase, round.tricks, matchScore]);
+
+  useEffect(() => {
+    if (round.trumpRevealed && !prevTrumpRevealedRef.current && round.trumpRevealedBy !== null) {
+      const isJokerMode =
+        round.trumpSelectionMode === 'JOKER' ||
+        round.trumpSelectionMode === 'FORWARD_JOKER' ||
+        round.trumpSelectionMode === 'REVERSE_JOKER';
+      if (!isHost && isInRoom) {
+        sounds.playTrumpReveal(isJokerMode ? 'JOKER' : round.gameMode || 'FORWARD');
+      }
+      setRevealBannerState({
+        isOpen: true,
+        trumpSuit: round.trumpSuit,
+        gameMode: round.gameMode || 'FORWARD',
+        trumpSelectionMode: round.trumpSelectionMode,
+        indicatorCard: round.indicatorCard,
+        jokerRank: round.jokerRank,
+        seventhCard: round.seventhCard,
+        revealedBy: round.trumpRevealedBy,
+      });
+    }
+    prevTrumpRevealedRef.current = round.trumpRevealed;
+  }, [
+    round.trumpRevealed,
+    round.trumpRevealedBy,
+    round.trumpSuit,
+    round.gameMode,
+    round.trumpSelectionMode,
+    round.indicatorCard,
+    round.jokerRank,
+    round.seventhCard,
+    isHost,
+    isInRoom,
+  ]);
+
+  useEffect(() => {
+    const isDeclared = !!round.marriage?.declared;
+    if (
+      isDeclared &&
+      !prevMarriageDeclaredRef.current &&
+      round.marriage &&
+      round.marriage.declaredBy !== null
+    ) {
+      const declarerId = round.marriage.declaredBy;
+      const declarerTeam = getPlayerTeam(declarerId);
+      const adj = round.marriage.targetAdjustment;
+      const newTarget = round.effectiveTarget;
+      const oldTarget = newTarget - adj;
+      if (!isHost && isInRoom) {
+        sounds.playMarriage();
+      }
+      setMarriageBannerState({
+        isOpen: true,
+        trumpSuit: round.marriage.trumpSuit,
+        declaredBy: declarerId,
+        declarerTeam,
+        biddingTeam: round.biddingTeam ?? 0,
+        oldTarget,
+        newTarget,
+      });
+    }
+    prevMarriageDeclaredRef.current = isDeclared;
+  }, [round.marriage, round.effectiveTarget, round.biddingTeam, isHost, isInRoom]);
 
   // Check if URL contains ?room=CODE
   useEffect(() => {
@@ -256,9 +353,15 @@ export function App() {
     const { hands, remainingDeck } = dealFirstBatch(fullDeck, newDealerId);
 
     const firstBidder = ((newDealerId + 1) % 4) as PlayerId;
+    deckRemainingRef.current = remainingDeck;
     setDeckRemaining(remainingDeck);
+    isTrickClearingRef.current = false;
     setIsTrickClearing(false);
     setLastCompletedTrick(null);
+
+    const cfgPlayers = roomConfigRef.current?.players;
+    const dealerName = cfgPlayers?.[newDealerId]?.name || PLAYER_CONFIGS[newDealerId].name;
+    const firstBidderName = cfgPlayers?.[firstBidder]?.name || PLAYER_CONFIGS[firstBidder].name;
 
     setRound({
       dealerId: newDealerId,
@@ -315,8 +418,8 @@ export function App() {
       },
       phase: 'BIDDING',
       logs: [
-        `Round started. Dealer is ${PLAYER_CONFIGS[newDealerId].name}.`,
-        `First 4 cards dealt. Bidding opened by ${PLAYER_CONFIGS[firstBidder].name}.`,
+        `Round started. Dealer is ${dealerName}.`,
+        `First 4 cards dealt. Bidding opened by ${firstBidderName}.`,
       ],
     });
 
@@ -330,27 +433,29 @@ export function App() {
 
   // Handle Human Bid
   const handleHumanBid = (amount: number) => {
+    const seat = mySeatIdRef.current;
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'BID_ACTION',
-        playerId: mySeatId,
+        playerId: seat,
         action: amount,
       });
       return;
     }
-    handleBidAction(mySeatId, amount);
+    handleBidAction(seat, amount);
   };
 
   const handleHumanPass = () => {
+    const seat = mySeatIdRef.current;
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'BID_ACTION',
-        playerId: mySeatId,
+        playerId: seat,
         action: 'PASS',
       });
       return;
     }
-    handleBidAction(mySeatId, 'PASS');
+    handleBidAction(seat, 'PASS');
   };
 
   // Common Bid Action processor
@@ -372,7 +477,8 @@ export function App() {
         let newHighestBidder = prev.bidding.highestBidder;
         const newLogs = [...prev.logs];
 
-        const playerName = PLAYER_CONFIGS[playerId].name;
+        const cfgPlayers = roomConfigRef.current?.players;
+        const playerName = cfgPlayers?.[playerId]?.name || PLAYER_CONFIGS[playerId].name;
 
         if (action === 'PASS') {
           newLogs.push(`${playerName} passed.`);
@@ -388,8 +494,9 @@ export function App() {
         if (passCount === 4 && newHighestBid === 0) {
           newHighestBid = 16;
           newHighestBidder = prev.dealerId;
+          const dealerName = cfgPlayers?.[prev.dealerId]?.name || PLAYER_CONFIGS[prev.dealerId].name;
           newLogs.push(
-            `All players passed. Dealer ${PLAYER_CONFIGS[prev.dealerId].name} is forced to bid 16 points.`
+            `All players passed. Dealer ${dealerName} is forced to bid 16 points.`
           );
         }
 
@@ -398,8 +505,9 @@ export function App() {
 
         if (biddingEnded && newHighestBidder !== null) {
           const bidderTeam = getPlayerTeam(newHighestBidder);
+          const winnerName = cfgPlayers?.[newHighestBidder]?.name || PLAYER_CONFIGS[newHighestBidder].name;
           newLogs.push(
-            `Bidding won by ${PLAYER_CONFIGS[newHighestBidder].name} at ${newHighestBid} points!`
+            `Bidding won by ${winnerName} at ${newHighestBid} points!`
           );
 
           return {
@@ -483,7 +591,8 @@ export function App() {
       selectionMode: TrumpSelectionMode,
       selectedSuit: Suit | null,
       mode: GameMode,
-      chosenIndicatorCard: Card | null = null
+      chosenIndicatorCard: Card | null = null,
+      fromPlayerId?: PlayerId
     ) => {
       if (!isHost && clientManagerRef.current) {
         clientManagerRef.current.sendAction({
@@ -497,22 +606,27 @@ export function App() {
         return;
       }
 
+      sounds.playCardDeal();
+
       setRound((prev) => {
-        sounds.playCardDeal();
+        if (prev.phase !== 'CHOOSE_TRUMP_AND_MODE') return prev;
+        if (fromPlayerId !== undefined && fromPlayerId !== prev.highestBidder) return prev;
+
         const { hands: fullHands, dealtBatches } = dealSecondBatch(
           prev.hands,
-          deckRemaining,
+          deckRemainingRef.current,
           prev.dealerId,
           mode
         );
+
+        const cfgPlayers = roomConfigRef.current?.players;
+        const bidderSeat = prev.highestBidder!;
+        const bidderName = cfgPlayers?.[bidderSeat]?.name || PLAYER_CONFIGS[bidderSeat].name;
 
         // 7th Card Mode handling
         if (selectionMode === 'SEVENTH_CARD') {
           if (!isSeatAI(prev.highestBidder!)) {
             // Human bidder: proceed to PICK_SEVENTH_CARD phase
-            const bidderSeat = prev.highestBidder!;
-            const bidderName =
-              roomConfig?.players[bidderSeat]?.name || PLAYER_CONFIGS[bidderSeat].name;
             return {
               ...prev,
               trumpSelectionMode: 'SEVENTH_CARD',
@@ -623,7 +737,7 @@ export function App() {
 
         const newLogs = [
           ...prev.logs,
-          `${PLAYER_CONFIGS[prev.highestBidder!].name} secretly set Trump Mode: ${modeDesc}.`,
+          `${bidderName} secretly set Trump Mode: ${modeDesc}.`,
           'All 8 cards dealt. Decide Single Hand challenge (+3 / -3).',
         ];
 
@@ -644,12 +758,12 @@ export function App() {
         };
       });
     },
-    [deckRemaining, startNewRound, isHost, isSeatAI, roomConfig]
+    [startNewRound, isHost, isSeatAI]
   );
 
   // Handle 7th Card Confirmation
   const handleConfirmSeventhCard = useCallback(
-    (chosenCard: Card, mode: GameMode) => {
+    (chosenCard: Card, mode: GameMode, fromPlayerId?: PlayerId) => {
       if (!isHost && clientManagerRef.current) {
         clientManagerRef.current.sendAction({
           type: 'CONFIRM_SEVENTH_CARD',
@@ -663,6 +777,9 @@ export function App() {
       sounds.playCardDeal();
 
       setRound((prev) => {
+        if (prev.phase !== 'PICK_SEVENTH_CARD') return prev;
+        if (fromPlayerId !== undefined && fromPlayerId !== prev.highestBidder) return prev;
+
         const modeDesc =
           mode === 'REVERSE'
             ? `Reverse Mode '2' (${chosenCard.suit}, Inverted 7>8)`
@@ -670,7 +787,7 @@ export function App() {
 
         const bidderSeat = prev.highestBidder ?? 0;
         const bidderName =
-          roomConfig?.players[bidderSeat]?.name ||
+          roomConfigRef.current?.players[bidderSeat]?.name ||
           PLAYER_CONFIGS[bidderSeat].name;
 
         const finalHands = prev.pendingFullHands || prev.hands;
@@ -786,29 +903,64 @@ export function App() {
     [isHost, roomConfig, isSeatAI]
   );
 
-  // Bot Auto-Pass in ASK_SINGLE_HAND phase
+  // Bot Auto-Pass in ASK_SINGLE_HAND phase (batch all bots together cleanly)
   useEffect(() => {
     if (round.phase !== 'ASK_SINGLE_HAND') return;
     if (!isHost && isInRoom) return;
 
-    const unvotedBot = ([0, 1, 2, 3] as PlayerId[]).find(
+    const unvotedBots = ([0, 1, 2, 3] as PlayerId[]).filter(
       (p) => isSeatAI(p) && round.singleHandVotes?.[p] === undefined
     );
 
-    if (unvotedBot !== undefined) {
+    if (unvotedBots.length > 0) {
       const timer = setTimeout(() => {
-        handleDeclareSingleHand(unvotedBot, false);
-      }, 300);
+        setRound((prev) => {
+          if (prev.phase !== 'ASK_SINGLE_HAND') return prev;
+          const updatedVotes = { ...(prev.singleHandVotes || {}) };
+          for (const b of unvotedBots) {
+            updatedVotes[b] = false;
+          }
+          const allPassed = ([0, 1, 2, 3] as PlayerId[]).every((p) => {
+            if (isSeatAI(p)) return true;
+            return updatedVotes[p] !== undefined;
+          });
+          if (allPassed) {
+            const firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
+            return {
+              ...prev,
+              isSingleHand: false,
+              singleHandPlayerId: null,
+              singleHandVotes: updatedVotes,
+              phase: 'TRICK_PLAY',
+              currentTurn: firstLeader,
+              currentTrick: {
+                trickNumber: 1,
+                leadPlayerId: firstLeader,
+                cards: [],
+                points: 0,
+              },
+              logs: [
+                ...prev.logs,
+                'All players passed Single Hand. Normal 4-player Trick Play begins!',
+              ],
+            };
+          }
+          return {
+            ...prev,
+            singleHandVotes: updatedVotes,
+          };
+        });
+      }, 250);
       return () => clearTimeout(timer);
     }
-  }, [round.phase, round.singleHandVotes, isHost, isInRoom, isSeatAI, handleDeclareSingleHand]);
+  }, [round.phase, round.singleHandVotes, isHost, isInRoom, isSeatAI]);
 
   // Handle Continue Playing from 7th Card Zero Points
   const handleContinueFromZeroPoints = useCallback(() => {
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'CONTINUE_FROM_ZERO_POINTS',
-        playerId: mySeatId,
+        playerId: mySeatIdRef.current,
       });
       return;
     }
@@ -816,7 +968,7 @@ export function App() {
     setRound((prev) => {
       const bidderSeat = prev.highestBidder ?? 0;
       const bidderName =
-        roomConfig?.players[bidderSeat]?.name ||
+        roomConfigRef.current?.players[bidderSeat]?.name ||
         PLAYER_CONFIGS[bidderSeat].name;
       const firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
 
@@ -836,34 +988,35 @@ export function App() {
         ],
       };
     });
-  }, [isHost, mySeatId, roomConfig]);
+  }, [isHost]);
 
-  // Handle 7th Card Round Cancellation (খেলা বাতিল)
+  // Handle 7th Card Round Cancellation
   const handleCancelRoundFromSeventhCard = useCallback(() => {
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'CANCEL_ROUND_SEVENTH_CARD',
-        playerId: mySeatId,
+        playerId: mySeatIdRef.current,
       });
       return;
     }
 
+    const cur = roundRef.current;
     const bidderName =
-      roomConfig?.players[round.highestBidder ?? 0]?.name ||
-      PLAYER_CONFIGS[round.highestBidder ?? 0].name;
+      roomConfigRef.current?.players[cur.highestBidder ?? 0]?.name ||
+      PLAYER_CONFIGS[cur.highestBidder ?? 0].name;
 
     setRound((prev) => ({
       ...prev,
       logs: [
         ...prev.logs,
-        `${bidderName} chose to CANCEL the round (খেলা বাতিল) due to 0-point card!`,
+        `${bidderName} chose to CANCEL the round due to 0 trump points in remaining 7 cards!`,
         'Dealing fresh round with no penalty...',
       ],
     }));
     setTimeout(() => {
-      startNewRound(round.dealerId);
+      startNewRound(cur.dealerId);
     }, 450);
-  }, [isHost, mySeatId, roomConfig, round.highestBidder, round.dealerId, startNewRound]);
+  }, [isHost, startNewRound]);
 
   // Handle Toggle Single Hand mode before trick 1 starts
   const handleToggleSingleHand = useCallback(
@@ -871,7 +1024,7 @@ export function App() {
       if (!isHost && clientManagerRef.current) {
         clientManagerRef.current.sendAction({
           type: 'TOGGLE_SINGLE_HAND',
-          playerId: mySeatId,
+          playerId: mySeatIdRef.current,
           isSingleHand,
         });
         return;
@@ -883,7 +1036,7 @@ export function App() {
 
         const bidderSeat = prev.highestBidder ?? 0;
         const bidderName =
-          roomConfig?.players[bidderSeat]?.name ||
+          roomConfigRef.current?.players[bidderSeat]?.name ||
           PLAYER_CONFIGS[bidderSeat].name;
 
         const teammateId = ((bidderSeat + 2) % 4) as PlayerId;
@@ -909,7 +1062,7 @@ export function App() {
         };
       });
     },
-    [isHost, mySeatId, roomConfig]
+    [isHost]
   );
 
   // Bot Trump & Mode Selection Automation
@@ -936,7 +1089,7 @@ export function App() {
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'DOUBLE_ACTION',
-        playerId: mySeatId,
+        playerId: mySeatIdRef.current,
         multiplier,
       });
       return;
@@ -1040,7 +1193,7 @@ export function App() {
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'REVEAL_TRUMP',
-        playerId: mySeatId,
+        playerId: mySeatIdRef.current,
       });
       return;
     }
@@ -1064,19 +1217,8 @@ export function App() {
 
       sounds.playTrumpReveal(isJokerMode ? 'JOKER' : prev.gameMode || 'FORWARD');
 
-      setRevealBannerState({
-        isOpen: true,
-        trumpSuit: effectiveTrump,
-        gameMode: prev.gameMode || 'FORWARD',
-        trumpSelectionMode: prev.trumpSelectionMode,
-        indicatorCard: prev.indicatorCard,
-        jokerRank: prev.jokerRank,
-        seventhCard: prev.seventhCard,
-        revealedBy: revealerId,
-      });
-
       const revealerName =
-        roomConfig?.players[revealerId]?.name || PLAYER_CONFIGS[revealerId].name;
+        roomConfigRef.current?.players[revealerId]?.name || PLAYER_CONFIGS[revealerId].name;
       const newLogs = [
         ...prev.logs,
         isJokerMode
@@ -1115,18 +1257,8 @@ export function App() {
 
           sounds.playMarriage();
 
-          setMarriageBannerState({
-            isOpen: true,
-            trumpSuit: effectiveTrump,
-            declaredBy: declarerId,
-            declarerTeam,
-            biddingTeam: prev.biddingTeam!,
-            oldTarget: prev.effectiveTarget,
-            newTarget: adjTarget,
-          });
-
           const declarerName =
-            roomConfig?.players[declarerId]?.name || PLAYER_CONFIGS[declarerId].name;
+            roomConfigRef.current?.players[declarerId]?.name || PLAYER_CONFIGS[declarerId].name;
           newLogs.push(
             `👑 Marriage (Pair) Triggered! ${declarerName} holds King & Queen of Trump! Target adjusted by ${adjustment > 0 ? `+${adjustment}` : adjustment} points (New target: ${adjTarget}).`
           );
@@ -1144,14 +1276,14 @@ export function App() {
         logs: newLogs,
       };
     });
-  }, [isHost, mySeatId, roomConfig]);
+  }, [isHost]);
 
   // Declare Marriage manually if triggered later
   const triggerDeclareMarriage = useCallback((declarerId: PlayerId) => {
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'DECLARE_MARRIAGE',
-        playerId: mySeatId,
+        playerId: mySeatIdRef.current,
       });
       return;
     }
@@ -1169,18 +1301,8 @@ export function App() {
 
       sounds.playMarriage();
 
-      setMarriageBannerState({
-        isOpen: true,
-        trumpSuit: prev.trumpSuit,
-        declaredBy: declarerId,
-        declarerTeam,
-        biddingTeam,
-        oldTarget: prev.effectiveTarget,
-        newTarget,
-      });
-
       const declarerName =
-        roomConfig?.players[declarerId]?.name || PLAYER_CONFIGS[declarerId].name;
+        roomConfigRef.current?.players[declarerId]?.name || PLAYER_CONFIGS[declarerId].name;
       const newLogs = [
         ...prev.logs,
         `👑 ${declarerName} declared Marriage (Pair)! Target adjusted by ${adjustment > 0 ? `+${adjustment}` : adjustment} points (New target: ${newTarget}).`,
@@ -1198,7 +1320,7 @@ export function App() {
         logs: newLogs,
       };
     });
-  }, [isHost, mySeatId, roomConfig]);
+  }, [isHost]);
 
   // Advance trick after delay callback
   const completeCurrentTrickTransition = useCallback(
@@ -1208,56 +1330,129 @@ export function App() {
         trickAdvanceTimerRef.current = null;
       }
 
+      const prev = roundRef.current;
+      if (prev.phase !== 'TRICK_PLAY') return;
+
       const winnerId = evalResult.winnerPlayerId;
       const winnerTeam = getPlayerTeam(winnerId);
 
       setLastCompletedTrick(completedTrick);
+      isTrickClearingRef.current = false;
       setIsTrickClearing(false);
 
-      setRound((prev) => {
-        const updatedTeam0Points =
-          prev.roundScore.team0Points + (winnerTeam === 0 ? evalResult.points : 0);
-        const updatedTeam1Points =
-          prev.roundScore.team1Points + (winnerTeam === 1 ? evalResult.points : 0);
+      const updatedTeam0Points =
+        prev.roundScore.team0Points + (winnerTeam === 0 ? evalResult.points : 0);
+      const updatedTeam1Points =
+        prev.roundScore.team1Points + (winnerTeam === 1 ? evalResult.points : 0);
 
-        const updatedTeam0Pits =
-          prev.roundScore.team0Pits + (winnerTeam === 0 ? 1 : 0);
-        const updatedTeam1Pits =
-          prev.roundScore.team1Pits + (winnerTeam === 1 ? 1 : 0);
+      const updatedTeam0Pits =
+        prev.roundScore.team0Pits + (winnerTeam === 0 ? 1 : 0);
+      const updatedTeam1Pits =
+        prev.roundScore.team1Pits + (winnerTeam === 1 ? 1 : 0);
 
-        const newTricks = [...prev.tricks, completedTrick];
+      const newTricks = [...prev.tricks, completedTrick];
+      const curMatchScore = matchScoreRef.current;
+      const cfgPlayers = roomConfigRef.current?.players;
 
-        if (newTricks.length === 8) {
+      if (newTricks.length === 8) {
+        sounds.playTrickWon();
+
+        const isBidderTeam0 = prev.biddingTeam === 0;
+        const bidderPoints = isBidderTeam0 ? updatedTeam0Points : updatedTeam1Points;
+        const bidderPits = isBidderTeam0 ? updatedTeam0Pits : updatedTeam1Pits;
+        const singleHandWon = prev.isSingleHand ? bidderPits === 8 : undefined;
+
+        const roundResult = calculateRoundGamePoints(
+          bidderPoints,
+          prev.effectiveTarget,
+          prev.doubling.multiplier,
+          bidderPits,
+          prev.isSingleHand,
+          singleHandWon
+        );
+
+        const scoringTeam = prev.isSingleHand
+          ? PLAYER_CONFIGS[prev.singleHandPlayerId ?? prev.highestBidder ?? 0].team
+          : (prev.biddingTeam ?? 0);
+
+        const nextMatchScore: MatchScore = {
+          team0GamePoints:
+            curMatchScore.team0GamePoints +
+            (scoringTeam === 0 ? roundResult.gamePointsDelta : 0),
+          team1GamePoints:
+            curMatchScore.team1GamePoints +
+            (scoringTeam === 1 ? roundResult.gamePointsDelta : 0),
+          roundsPlayed: curMatchScore.roundsPlayed + 1,
+        };
+
+        matchScoreRef.current = nextMatchScore;
+        setMatchScore(nextMatchScore);
+
+        const matchCheck = checkMatchWinner(
+          nextMatchScore.team0GamePoints,
+          nextMatchScore.team1GamePoints
+        );
+
+        const bidderName =
+          cfgPlayers?.[prev.highestBidder ?? 0]?.name ||
+          PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
+
+        let bonusLog = '';
+        if (prev.isSingleHand) {
+          bonusLog = singleHandWon
+            ? `👑 Single Hand Victory! ${bidderName} won ALL 8 tricks alone (+${roundResult.gamePointsDelta} pts)!`
+            : `❌ Single Hand Failed! ${bidderName} did not win all 8 tricks (${roundResult.gamePointsDelta} pts).`;
+        } else if (roundResult.isAllTricksBonus) {
+          bonusLog = `🌟 All 8 Tricks Bonus! ${bidderName}'s team won all 8 tricks and was awarded +${roundResult.gamePointsDelta} Game Points (instead of +${1 * prev.doubling.multiplier})!`;
+        }
+
+        setRound({
+          ...prev,
+          tricks: newTricks,
+          currentTrick: completedTrick,
+          roundScore: {
+            team0Points: updatedTeam0Points,
+            team1Points: updatedTeam1Points,
+            team0Pits: updatedTeam0Pits,
+            team1Pits: updatedTeam1Pits,
+            lastTrickWinnerTeam: winnerTeam,
+            lastTrickWinnerPlayer: winnerId,
+            lastTrickPoints: evalResult.points,
+          },
+          phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
+          logs: bonusLog ? [...prev.logs, bonusLog] : prev.logs,
+        });
+        return;
+      }
+
+      // Check Single Hand Immediate Loss condition: If bidder misses even 1 trick, immediately lose round!
+      if (prev.isSingleHand) {
+        const singleHandPlayerId = prev.singleHandPlayerId ?? prev.highestBidder ?? 0;
+        if (winnerId !== singleHandPlayerId) {
           sounds.playTrickWon();
-
-          const isBidderTeam0 = prev.biddingTeam === 0;
-          const bidderPoints = isBidderTeam0 ? updatedTeam0Points : updatedTeam1Points;
-          const bidderPits = isBidderTeam0 ? updatedTeam0Pits : updatedTeam1Pits;
-          const singleHandWon = prev.isSingleHand ? bidderPits === 8 : undefined;
-
           const roundResult = calculateRoundGamePoints(
-            bidderPoints,
+            0,
             prev.effectiveTarget,
             prev.doubling.multiplier,
-            bidderPits,
-            prev.isSingleHand,
-            singleHandWon
+            0,
+            true,
+            false
           );
 
-          const scoringTeam = prev.isSingleHand
-            ? PLAYER_CONFIGS[prev.singleHandPlayerId ?? prev.highestBidder ?? 0].team
-            : (prev.biddingTeam ?? 0);
+          const delta = roundResult.gamePointsDelta; // -3 * multiplier
+          const singleHandTeam = PLAYER_CONFIGS[singleHandPlayerId].team;
 
           const nextMatchScore: MatchScore = {
             team0GamePoints:
-              matchScore.team0GamePoints +
-              (scoringTeam === 0 ? roundResult.gamePointsDelta : 0),
+              curMatchScore.team0GamePoints +
+              (singleHandTeam === 0 ? delta : 0),
             team1GamePoints:
-              matchScore.team1GamePoints +
-              (scoringTeam === 1 ? roundResult.gamePointsDelta : 0),
-            roundsPlayed: matchScore.roundsPlayed + 1,
+              curMatchScore.team1GamePoints +
+              (singleHandTeam === 1 ? delta : 0),
+            roundsPlayed: curMatchScore.roundsPlayed + 1,
           };
 
+          matchScoreRef.current = nextMatchScore;
           setMatchScore(nextMatchScore);
 
           const matchCheck = checkMatchWinner(
@@ -1265,156 +1460,14 @@ export function App() {
             nextMatchScore.team1GamePoints
           );
 
-          if (matchCheck.isGameOver) {
-            setWinningTeam(matchCheck.winningTeam);
-            setIsGameOverOpen(true);
-          } else {
-            setIsRoundEndOpen(true);
-          }
-
           const bidderName =
-            roomConfig?.players[prev.highestBidder ?? 0]?.name ||
-            PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
+            cfgPlayers?.[singleHandPlayerId]?.name ||
+            PLAYER_CONFIGS[singleHandPlayerId].name;
+          const winnerName =
+            cfgPlayers?.[winnerId]?.name ||
+            PLAYER_CONFIGS[winnerId].name;
 
-          let bonusLog = '';
-          if (prev.isSingleHand) {
-            bonusLog = singleHandWon
-              ? `👑 Single Hand Victory! ${bidderName} won ALL 8 tricks alone (+${roundResult.gamePointsDelta} pts)!`
-              : `❌ Single Hand Failed! ${bidderName} did not win all 8 tricks (${roundResult.gamePointsDelta} pts).`;
-          } else if (roundResult.isAllTricksBonus) {
-            bonusLog = `🌟 All 8 Tricks Bonus! ${bidderName}'s team won all 8 tricks and was awarded +${roundResult.gamePointsDelta} Game Points (instead of +${1 * prev.doubling.multiplier})!`;
-          }
-
-          return {
-            ...prev,
-            tricks: newTricks,
-            currentTrick: completedTrick,
-            roundScore: {
-              team0Points: updatedTeam0Points,
-              team1Points: updatedTeam1Points,
-              team0Pits: updatedTeam0Pits,
-              team1Pits: updatedTeam1Pits,
-              lastTrickWinnerTeam: winnerTeam,
-              lastTrickWinnerPlayer: winnerId,
-              lastTrickPoints: evalResult.points,
-            },
-            phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
-            logs: bonusLog ? [...prev.logs, bonusLog] : prev.logs,
-          };
-        }
-
-        // Check Single Hand Immediate Loss condition: If bidder misses even 1 trick, immediately lose round!
-        if (prev.isSingleHand) {
-          const singleHandPlayerId = prev.singleHandPlayerId ?? prev.highestBidder ?? 0;
-          if (winnerId !== singleHandPlayerId) {
-            sounds.playTrickWon();
-            const roundResult = calculateRoundGamePoints(
-              0,
-              prev.effectiveTarget,
-              prev.doubling.multiplier,
-              0,
-              true,
-              false
-            );
-
-            const delta = roundResult.gamePointsDelta; // -3 * multiplier
-            const singleHandTeam = PLAYER_CONFIGS[singleHandPlayerId].team;
-
-            const nextMatchScore: MatchScore = {
-              team0GamePoints:
-                matchScore.team0GamePoints +
-                (singleHandTeam === 0 ? delta : 0),
-              team1GamePoints:
-                matchScore.team1GamePoints +
-                (singleHandTeam === 1 ? delta : 0),
-              roundsPlayed: matchScore.roundsPlayed + 1,
-            };
-
-            setMatchScore(nextMatchScore);
-
-            const matchCheck = checkMatchWinner(
-              nextMatchScore.team0GamePoints,
-              nextMatchScore.team1GamePoints
-            );
-
-            if (matchCheck.isGameOver) {
-              setWinningTeam(matchCheck.winningTeam);
-              setIsGameOverOpen(true);
-            } else {
-              setIsRoundEndOpen(true);
-            }
-
-            const bidderName =
-              roomConfig?.players[singleHandPlayerId]?.name ||
-              PLAYER_CONFIGS[singleHandPlayerId].name;
-            const winnerName =
-              roomConfig?.players[winnerId]?.name ||
-              PLAYER_CONFIGS[winnerId].name;
-
-            return {
-              ...prev,
-              tricks: newTricks,
-              currentTrick: completedTrick,
-              roundScore: {
-                team0Points: updatedTeam0Points,
-                team1Points: updatedTeam1Points,
-                team0Pits: updatedTeam0Pits,
-                team1Pits: updatedTeam1Pits,
-                lastTrickWinnerTeam: winnerTeam,
-                lastTrickWinnerPlayer: winnerId,
-                lastTrickPoints: evalResult.points,
-              },
-              phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
-              logs: [
-                ...prev.logs,
-                `❌ Single Hand Failed! Pit #${completedTrick.trickNumber} was won by ${winnerName}.`,
-                `${bidderName} missed winning all 8 tricks alone. ${bidderName}'s team loses round and receives ${delta} Game Points.`,
-              ],
-            };
-          }
-        }
-
-        // Check if target is now mathematically impossible after Trump Reveal
-        const opponentPoints =
-          prev.biddingTeam === 0 ? updatedTeam1Points : updatedTeam0Points;
-        const isTargetImpossible =
-          prev.trumpRevealed &&
-          prev.biddingTeam !== null &&
-          28 - opponentPoints < prev.effectiveTarget;
-
-        if (isTargetImpossible && isSeatAI(prev.highestBidder ?? 0)) {
-          // AI Bot as trump setter concedes immediately when target is impossible
-          const biddingTeam = prev.biddingTeam;
-          const multiplier = prev.doubling.multiplier;
-          const delta = -1 * multiplier;
-
-          const nextMatchScore: MatchScore = {
-            team0GamePoints:
-              matchScore.team0GamePoints + (biddingTeam === 0 ? delta : 0),
-            team1GamePoints:
-              matchScore.team1GamePoints + (biddingTeam === 1 ? delta : 0),
-            roundsPlayed: matchScore.roundsPlayed + 1,
-          };
-
-          setMatchScore(nextMatchScore);
-
-          const matchCheck = checkMatchWinner(
-            nextMatchScore.team0GamePoints,
-            nextMatchScore.team1GamePoints
-          );
-
-          if (matchCheck.isGameOver) {
-            setWinningTeam(matchCheck.winningTeam);
-            setIsGameOverOpen(true);
-          } else {
-            setIsRoundEndOpen(true);
-          }
-
-          const bidderName =
-            roomConfig?.players[prev.highestBidder ?? 0]?.name ||
-            PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
-
-          return {
+          setRound({
             ...prev,
             tricks: newTricks,
             currentTrick: completedTrick,
@@ -1430,23 +1483,52 @@ export function App() {
             phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
             logs: [
               ...prev.logs,
-              `🏳️ ${bidderName} conceded early! Opponents won ${opponentPoints} pts, making target ${prev.effectiveTarget} impossible.`,
-              `${bidderName}'s team receives ${delta} Game Points.`,
+              `❌ Single Hand Failed! Pit #${completedTrick.trickNumber} was won by ${winnerName}.`,
+              `${bidderName} missed winning all 8 tricks alone. ${bidderName}'s team loses round and receives ${delta} Game Points.`,
             ],
-          };
+          });
+          return;
         }
+      }
 
-        sounds.playTrickWon();
-        return {
+      // Check if target is now mathematically impossible after Trump Reveal
+      const opponentPoints =
+        prev.biddingTeam === 0 ? updatedTeam1Points : updatedTeam0Points;
+      const isTargetImpossible =
+        prev.trumpRevealed &&
+        prev.biddingTeam !== null &&
+        28 - opponentPoints < prev.effectiveTarget;
+
+      if (isTargetImpossible && isSeatAI(prev.highestBidder ?? 0)) {
+        // AI Bot as trump setter concedes immediately when target is impossible
+        const biddingTeam = prev.biddingTeam;
+        const multiplier = prev.doubling.multiplier;
+        const delta = -1 * multiplier;
+
+        const nextMatchScore: MatchScore = {
+          team0GamePoints:
+            curMatchScore.team0GamePoints + (biddingTeam === 0 ? delta : 0),
+          team1GamePoints:
+            curMatchScore.team1GamePoints + (biddingTeam === 1 ? delta : 0),
+          roundsPlayed: curMatchScore.roundsPlayed + 1,
+        };
+
+        matchScoreRef.current = nextMatchScore;
+        setMatchScore(nextMatchScore);
+
+        const matchCheck = checkMatchWinner(
+          nextMatchScore.team0GamePoints,
+          nextMatchScore.team1GamePoints
+        );
+
+        const bidderName =
+          cfgPlayers?.[prev.highestBidder ?? 0]?.name ||
+          PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
+
+        setRound({
           ...prev,
           tricks: newTricks,
-          currentTrick: {
-            trickNumber: prev.currentTrick.trickNumber + 1,
-            leadPlayerId: winnerId,
-            cards: [],
-            points: 0,
-          },
-          currentTurn: winnerId,
+          currentTrick: completedTrick,
           roundScore: {
             team0Points: updatedTeam0Points,
             team1Points: updatedTeam1Points,
@@ -1456,10 +1538,39 @@ export function App() {
             lastTrickWinnerPlayer: winnerId,
             lastTrickPoints: evalResult.points,
           },
-        };
+          phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
+          logs: [
+            ...prev.logs,
+            `🏳️ ${bidderName} conceded early! Opponents won ${opponentPoints} pts, making target ${prev.effectiveTarget} impossible.`,
+            `${bidderName}'s team receives ${delta} Game Points.`,
+          ],
+        });
+        return;
+      }
+
+      sounds.playTrickWon();
+      setRound({
+        ...prev,
+        tricks: newTricks,
+        currentTrick: {
+          trickNumber: prev.currentTrick.trickNumber + 1,
+          leadPlayerId: winnerId,
+          cards: [],
+          points: 0,
+        },
+        currentTurn: winnerId,
+        roundScore: {
+          team0Points: updatedTeam0Points,
+          team1Points: updatedTeam1Points,
+          team0Pits: updatedTeam0Pits,
+          team1Pits: updatedTeam1Pits,
+          lastTrickWinnerTeam: winnerTeam,
+          lastTrickWinnerPlayer: winnerId,
+          lastTrickPoints: evalResult.points,
+        },
       });
     },
-    [matchScore, roomConfig, isSeatAI]
+    [isSeatAI]
   );
 
   // Handle Concede / Early Round Finish when Target is Impossible
@@ -1467,7 +1578,7 @@ export function App() {
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'CONCEDE_ROUND',
-        playerId: mySeatId,
+        playerId: mySeatIdRef.current,
       });
       setIsConcedeModalOpen(false);
       return;
@@ -1475,64 +1586,62 @@ export function App() {
 
     setIsConcedeModalOpen(false);
 
-    setRound((prev) => {
-      if (prev.biddingTeam === null) return prev;
+    const prev = roundRef.current;
+    if (prev.biddingTeam === null) return;
 
-      const biddingTeam = prev.biddingTeam;
-      const multiplier = prev.doubling.multiplier;
-      const delta = -1 * multiplier;
+    const biddingTeam = prev.biddingTeam;
+    const multiplier = prev.doubling.multiplier;
+    const delta = -1 * multiplier;
+    const curMatchScore = matchScoreRef.current;
 
-      // ONLY the bidding team (trump taker) gets minus game points!
-      // Opponent team points do NOT change (0 change).
-      const nextMatchScore: MatchScore = {
-        team0GamePoints:
-          matchScore.team0GamePoints + (biddingTeam === 0 ? delta : 0),
-        team1GamePoints:
-          matchScore.team1GamePoints + (biddingTeam === 1 ? delta : 0),
-        roundsPlayed: matchScore.roundsPlayed + 1,
-      };
+    // ONLY the bidding team (trump taker) gets minus game points!
+    const nextMatchScore: MatchScore = {
+      team0GamePoints:
+        curMatchScore.team0GamePoints + (biddingTeam === 0 ? delta : 0),
+      team1GamePoints:
+        curMatchScore.team1GamePoints + (biddingTeam === 1 ? delta : 0),
+      roundsPlayed: curMatchScore.roundsPlayed + 1,
+    };
 
-      setMatchScore(nextMatchScore);
+    matchScoreRef.current = nextMatchScore;
+    setMatchScore(nextMatchScore);
 
-      const matchCheck = checkMatchWinner(
-        nextMatchScore.team0GamePoints,
-        nextMatchScore.team1GamePoints
-      );
+    const matchCheck = checkMatchWinner(
+      nextMatchScore.team0GamePoints,
+      nextMatchScore.team1GamePoints
+    );
 
-      if (matchCheck.isGameOver) {
-        setWinningTeam(matchCheck.winningTeam);
-        setIsGameOverOpen(true);
-      } else {
-        setIsRoundEndOpen(true);
-      }
+    sounds.playTrickWon();
 
-      sounds.playTrickWon();
+    const bidderName =
+      roomConfigRef.current?.players[prev.highestBidder ?? 0]?.name ||
+      PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
 
-      const bidderName =
-        roomConfig?.players[prev.highestBidder ?? 0]?.name ||
-        PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
+    const newLogs = [
+      ...prev.logs,
+      `🏳️ Round ended early! Reaching target of ${prev.effectiveTarget} became mathematically impossible.`,
+      `${bidderName}'s team conceded and received ${delta} Game Points.`,
+    ];
 
-      const newLogs = [
-        ...prev.logs,
-        `🏳️ Round ended early! Reaching target of ${prev.effectiveTarget} became mathematically impossible.`,
-        `${bidderName}'s team conceded and received ${delta} Game Points.`,
-      ];
-
-      return {
-        ...prev,
-        phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
-        logs: newLogs,
-      };
+    setRound({
+      ...prev,
+      phase: matchCheck.isGameOver ? 'MATCH_OVER' : 'ROUND_OVER',
+      logs: newLogs,
     });
-  }, [isHost, mySeatId, matchScore, roomConfig, sounds]);
+  }, [isHost]);
 
   // Play Card in Trick (Pit) with 1900ms pause for the 4th card!
   const handlePlayCard = useCallback(
     (card: Card, revealTrumpFirst: boolean = false, fromPlayerId?: PlayerId) => {
       const cur = roundRef.current;
+      const maxCurCards = cur.isSingleHand ? 3 : 4;
+      const clearingNow =
+        isTrickClearingRef.current ||
+        (cur.phase === 'TRICK_PLAY' && cur.currentTrick.cards.length >= maxCurCards);
+
       const playerId = fromPlayerId !== undefined ? fromPlayerId : cur.currentTurn;
 
-      if (cur.phase !== 'TRICK_PLAY' || isTrickClearingRef.current) return;
+      if (cur.phase !== 'TRICK_PLAY' || clearingNow) return;
       if (cur.currentTurn !== playerId) return;
 
       const hand = cur.hands[playerId];
@@ -1552,7 +1661,7 @@ export function App() {
       if (!isHost && clientManagerRef.current) {
         clientManagerRef.current.sendAction({
           type: 'PLAY_CARD',
-          playerId: mySeatId,
+          playerId: mySeatIdRef.current,
           card,
         });
         return;
@@ -1565,6 +1674,11 @@ export function App() {
       sounds.playCardPlay();
 
       setRound((prev) => {
+        if (prev.phase !== 'TRICK_PLAY' || prev.currentTurn !== playerId) return prev;
+        const maxTrickCards = prev.isSingleHand ? 3 : 4;
+        if (prev.currentTrick.cards.length >= maxTrickCards) return prev;
+        if (prev.currentTrick.cards.some((p) => p.playerId === playerId)) return prev;
+
         const newHand = prev.hands[playerId].filter((c) => c.id !== card.id);
         const newHands = {
           ...prev.hands,
@@ -1580,14 +1694,13 @@ export function App() {
           },
         ];
 
-        const playerName =
-          roomConfig?.players[playerId]?.name || PLAYER_CONFIGS[playerId].name;
+        const cfgPlayers = roomConfigRef.current?.players;
+        const playerName = cfgPlayers?.[playerId]?.name || PLAYER_CONFIGS[playerId].name;
         const newLogs = [
           ...prev.logs,
           `${playerName} played ${card.rank} of ${card.suit}.`,
         ];
 
-        const maxTrickCards = prev.isSingleHand ? 3 : 4;
         if (newCards.length === maxTrickCards) {
           const evalResult = evaluateTrick(
             { ...prev.currentTrick, cards: newCards },
@@ -1598,8 +1711,7 @@ export function App() {
           );
 
           const winnerId = evalResult.winnerPlayerId;
-          const winnerName =
-            roomConfig?.players[winnerId]?.name || PLAYER_CONFIGS[winnerId].name;
+          const winnerName = cfgPlayers?.[winnerId]?.name || PLAYER_CONFIGS[winnerId].name;
 
           newLogs.push(
             `🏆 Pit ${prev.currentTrick.trickNumber} complete! Won by ${winnerName} (+${evalResult.points} pts).`
@@ -1612,8 +1724,12 @@ export function App() {
             points: evalResult.points,
           };
 
+          isTrickClearingRef.current = true;
           setIsTrickClearing(true);
 
+          if (trickAdvanceTimerRef.current) {
+            clearTimeout(trickAdvanceTimerRef.current);
+          }
           trickAdvanceTimerRef.current = setTimeout(() => {
             completeCurrentTrickTransition(fullTrick, evalResult);
           }, 1900);
@@ -1647,31 +1763,33 @@ export function App() {
       });
     },
     [
-      round.currentTurn,
-      round.phase,
-      round.trumpRevealed,
-      isTrickClearing,
       triggerRevealTrumpAndMode,
       completeCurrentTrickTransition,
       isHost,
-      mySeatId,
-      roomConfig,
     ]
   );
 
-  const handleSkipTrickDelay = () => {
-    const maxTrickCards = round.isSingleHand ? 3 : 4;
-    if (isTrickClearing && round.currentTrick.cards.length === maxTrickCards) {
-      const evalResult = evaluateTrick(
-        round.currentTrick,
-        round.trumpSuit,
-        round.trumpRevealed,
-        round.gameMode || 'FORWARD',
-        round.jokerRank
-      );
-      completeCurrentTrickTransition(round.currentTrick, evalResult);
+  const handleSkipTrickDelay = useCallback(() => {
+    if (!isHost && clientManagerRef.current) {
+      clientManagerRef.current.sendAction({ type: 'SKIP_TRICK_DELAY' });
+      return;
     }
-  };
+    const cur = roundRef.current;
+    const maxTrickCards = cur.isSingleHand ? 3 : 4;
+    if (
+      (isTrickClearingRef.current || cur.currentTrick.cards.length === maxTrickCards) &&
+      cur.currentTrick.cards.length === maxTrickCards
+    ) {
+      const evalResult = evaluateTrick(
+        cur.currentTrick,
+        cur.trumpSuit,
+        cur.trumpRevealed,
+        cur.gameMode || 'FORWARD',
+        cur.jokerRank
+      );
+      completeCurrentTrickTransition(cur.currentTrick, evalResult);
+    }
+  }, [isHost, completeCurrentTrickTransition]);
 
   // Bot Trick Play Turn Automation (Paced at 1200ms)
   useEffect(() => {
@@ -1729,29 +1847,36 @@ export function App() {
   };
 
   // Reset Match
-  const handleResetMatch = () => {
+  const handleResetMatch = useCallback(() => {
+    if (!isHost && clientManagerRef.current) {
+      clientManagerRef.current.sendAction({ type: 'RESET_MATCH' });
+      return;
+    }
     if (trickAdvanceTimerRef.current) {
       clearTimeout(trickAdvanceTimerRef.current);
+      trickAdvanceTimerRef.current = null;
     }
-    setMatchScore({
+    const zeroScore = {
       team0GamePoints: 0,
       team1GamePoints: 0,
       roundsPlayed: 0,
-    });
+    };
+    matchScoreRef.current = zeroScore;
+    setMatchScore(zeroScore);
     setIsGameOverOpen(false);
     startNewRound(0);
-  };
+  }, [isHost, startNewRound]);
 
-  const handleNextRound = () => {
+  const handleNextRound = useCallback(() => {
     if (!isHost && clientManagerRef.current) {
       clientManagerRef.current.sendAction({
         type: 'NEXT_ROUND',
       });
       return;
     }
-    const nextDealer = ((round.dealerId + 1) % 4) as PlayerId;
+    const nextDealer = ((roundRef.current.dealerId + 1) % 4) as PlayerId;
     startNewRound(nextDealer);
-  };
+  }, [isHost, startNewRound]);
 
   // Register freshest onClientAction handler on every render (Eliminates stale closures!)
   onClientActionRef.current = (conn, action) => {
@@ -1760,20 +1885,41 @@ export function App() {
       if (!cur) return;
 
       const currentPlayers = { ...cur.players };
+      const cleanName = (action.name || '').trim();
       let assignedSeat: PlayerId | null = null;
 
-      // If match is started and reconnecting player has a seat reserved:
-      if (cur.isMatchStarted) {
+      // Check if this peer ID already has a seat
+      for (const [s, p] of Object.entries(currentPlayers)) {
+        if (p && !p.isHost && p.id === conn.peer) {
+          assignedSeat = Number(s) as PlayerId;
+          break;
+        }
+      }
+
+      // If match is started, reclaim ONLY disconnected non-host seat matching name or requested seat
+      if (assignedSeat === null && cur.isMatchStarted) {
         for (const [s, p] of Object.entries(currentPlayers)) {
-          if (p && (!p.connected || p.name === (action.name || '').trim())) {
+          if (p && !p.isHost && !p.connected && cleanName && p.name === cleanName) {
             assignedSeat = Number(s) as PlayerId;
             break;
+          }
+        }
+        if (assignedSeat === null) {
+          for (const [s, p] of Object.entries(currentPlayers)) {
+            if (p && !p.isHost && !p.connected) {
+              assignedSeat = Number(s) as PlayerId;
+              break;
+            }
           }
         }
       }
 
       if (assignedSeat === null) {
-        if (action.requestedSeat !== undefined && !currentPlayers[action.requestedSeat]) {
+        if (
+          action.requestedSeat !== undefined &&
+          action.requestedSeat !== 0 &&
+          !currentPlayers[action.requestedSeat]
+        ) {
           assignedSeat = action.requestedSeat;
         } else {
           for (const s of [1, 2, 3] as PlayerId[]) {
@@ -1800,7 +1946,7 @@ export function App() {
       const newPlayer: NetworkPlayer = {
         id: conn.peer,
         seatId: assignedSeat,
-        name: action.name || `Player ${assignedSeat + 1}`,
+        name: cleanName || `Player ${assignedSeat + 1}`,
         isHost: false,
         isReady: true,
         connected: true,
@@ -1821,6 +1967,14 @@ export function App() {
           roomConfig: updatedConfig,
           assignedSeat,
         });
+        if (updatedConfig.isMatchStarted) {
+          conn.send({
+            type: 'MATCH_STARTED',
+            round: roundRef.current,
+            matchScore: matchScoreRef.current,
+            roomConfig: updatedConfig,
+          });
+        }
       } catch (e) {
         console.error('Failed to send ROOM_STATE to connecting peer:', e);
       }
@@ -1836,6 +1990,47 @@ export function App() {
       return;
     }
 
+    if (action.type === 'CLAIM_SEAT') {
+      const cur = roomConfigRef.current;
+      if (!cur || cur.isMatchStarted) return;
+      const targetSeat = action.seatId;
+      if (targetSeat === 0 || cur.players[targetSeat]) return;
+
+      const currentPlayers = { ...cur.players };
+      let existingPlayer: NetworkPlayer | null = null;
+      for (const [s, p] of Object.entries(currentPlayers)) {
+        if (p && !p.isHost && p.id === conn.peer) {
+          existingPlayer = p;
+          currentPlayers[Number(s) as PlayerId] = null;
+          break;
+        }
+      }
+      if (!existingPlayer) return;
+
+      const movedPlayer: NetworkPlayer = {
+        ...existingPlayer,
+        seatId: targetSeat,
+        name: action.name?.trim() || existingPlayer.name,
+      };
+      currentPlayers[targetSeat] = movedPlayer;
+      const updatedConfig: RoomConfig = { ...cur, players: currentPlayers };
+      roomConfigRef.current = updatedConfig;
+      setRoomConfig(updatedConfig);
+
+      try {
+        conn.send({
+          type: 'ROOM_STATE',
+          roomConfig: updatedConfig,
+          assignedSeat: targetSeat,
+        });
+        hostManagerRef.current?.broadcast({
+          type: 'ROOM_STATE',
+          roomConfig: updatedConfig,
+        });
+      } catch {}
+      return;
+    }
+
     if (action.type === 'BID_ACTION') {
       handleBidAction(action.playerId, action.action);
     } else if (action.type === 'SELECT_TRUMP_AND_MODE') {
@@ -1843,10 +2038,11 @@ export function App() {
         action.selectionMode,
         action.selectedSuit,
         action.mode,
-        action.indicatorCard
+        action.indicatorCard,
+        action.playerId
       );
     } else if (action.type === 'CONFIRM_SEVENTH_CARD') {
-      handleConfirmSeventhCard(action.chosenCard, action.mode);
+      handleConfirmSeventhCard(action.chosenCard, action.mode, action.playerId);
     } else if (action.type === 'DECLARE_SINGLE_HAND') {
       handleDeclareSingleHand(action.playerId, action.declare);
     } else if (action.type === 'TOGGLE_SINGLE_HAND') {
@@ -1865,8 +2061,12 @@ export function App() {
       handlePlayCard(action.card, false, action.playerId);
     } else if (action.type === 'DECLARE_MARRIAGE') {
       triggerDeclareMarriage(action.playerId);
+    } else if (action.type === 'SKIP_TRICK_DELAY') {
+      handleSkipTrickDelay();
     } else if (action.type === 'NEXT_ROUND') {
       handleNextRound();
+    } else if (action.type === 'RESET_MATCH') {
+      handleResetMatch();
     }
   };
 
@@ -1902,13 +2102,16 @@ export function App() {
 
       const hostManager = startHostSession(code, {
         onOpen: (peerId) => {
-          initialConfig.hostPeerId = peerId;
+          const openedConfig: RoomConfig = {
+            ...initialConfig,
+            hostPeerId: peerId,
+          };
           setRoomCode(code);
           setIsHost(true);
           setIsInRoom(true);
-          setMySeatId(0);
-          roomConfigRef.current = initialConfig;
-          setRoomConfig(initialConfig);
+          updateMySeatId(0);
+          roomConfigRef.current = openedConfig;
+          setRoomConfig(openedConfig);
           setConnectionStatus('CONNECTED');
         },
         onClientConnected: (conn) => {
@@ -2025,11 +2228,17 @@ export function App() {
           }
         },
         onDisconnected: () => {
+          const wasStarted = !!roomConfigRef.current?.isMatchStarted;
           roomConfigRef.current = null;
           setIsInRoom(false);
-          setConnectionStatus('IDLE');
-          setRoomConfig(null);
-          updateMySeatId(0);
+          if (wasStarted) {
+            setConnectionStatus('ERROR');
+            setErrorMessage('Disconnected from Host room. Open 4-Player Room to rejoin.');
+          } else {
+            setConnectionStatus('IDLE');
+            setRoomConfig(null);
+            updateMySeatId(0);
+          }
         },
         onError: (err: any) => {
           setErrorMessage(err?.message || 'Unable to connect to room. Please check room code and connection.');
@@ -2040,6 +2249,19 @@ export function App() {
       clientManagerRef.current = clientManager;
     },
     []
+  );
+
+  // Claim open seat in Lobby
+  const handleClaimSeat = useCallback(
+    (seatId: PlayerId) => {
+      if (isHost || !clientManagerRef.current) return;
+      clientManagerRef.current.sendAction({
+        type: 'CLAIM_SEAT',
+        seatId,
+        name: playerName,
+      });
+    },
+    [isHost, playerName]
   );
 
   // Leave Room Handler
@@ -2056,7 +2278,7 @@ export function App() {
     setIsHost(true);
     setIsInRoom(false);
     setRoomCode(null);
-    setMySeatId(0);
+    updateMySeatId(0);
     setRoomConfig(null);
     setConnectionStatus('IDLE');
     setErrorMessage(null);
@@ -2071,9 +2293,22 @@ export function App() {
     const { hands, remainingDeck } = dealFirstBatch(fullDeck, 0); // Host is Dealer 0
     const firstBidder = 1 as PlayerId;
 
+    deckRemainingRef.current = remainingDeck;
     setDeckRemaining(remainingDeck);
+    isTrickClearingRef.current = false;
     setIsTrickClearing(false);
     setLastCompletedTrick(null);
+
+    const freshScore: MatchScore = {
+      team0GamePoints: 0,
+      team1GamePoints: 0,
+      roundsPlayed: 0,
+    };
+    matchScoreRef.current = freshScore;
+    setMatchScore(freshScore);
+
+    const cfgPlayers = roomConfigRef.current?.players || roomConfig?.players;
+    const firstBidderName = cfgPlayers?.[firstBidder]?.name || PLAYER_CONFIGS[firstBidder].name;
 
     const freshRound: RoundState = {
       dealerId: 0,
@@ -2129,7 +2364,7 @@ export function App() {
         lastTrickPoints: 0,
       },
       phase: 'BIDDING',
-      logs: ['Match started by Host! Dealing first 4 cards. Bidding opened by East.'],
+      logs: [`Match started by Host! Dealing first 4 cards. Bidding opened by ${firstBidderName}.`],
     };
 
     const cur = roomConfigRef.current || roomConfig;
@@ -2209,6 +2444,7 @@ export function App() {
           defaultPlayerName={playerName}
           onHostRoom={handleHostRoom}
           onJoinRoom={handleJoinRoom}
+          onClaimSeat={handleClaimSeat}
           onLeaveRoom={handleLeaveRoom}
           onStartMatch={handleStartMultiplayerMatch}
           connectionStatus={connectionStatus}
@@ -2217,6 +2453,11 @@ export function App() {
       </div>
     );
   }
+
+  const maxTrickCardsForView = round.isSingleHand ? 3 : 4;
+  const effectiveIsTrickClearing =
+    isTrickClearing ||
+    (round.phase === 'TRICK_PLAY' && round.currentTrick.cards.length >= maxTrickCardsForView);
 
   return (
     <div className="flex flex-col h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans select-none">
@@ -2227,6 +2468,8 @@ export function App() {
         isMuted={isMuted}
         isInRoom={isInRoom}
         roomCode={roomCode}
+        myPlayerId={mySeatId}
+        roomConfig={roomConfig}
         onToggleMute={() => setIsMuted(sounds.toggleMute())}
         onOpenRules={() => setIsRulesOpen(true)}
         onOpenHistory={() => setIsPitHistoryOpen(true)}
@@ -2243,7 +2486,7 @@ export function App() {
           playerName={playerName}
           roomConfig={roomConfig}
           lastCompletedTrick={lastCompletedTrick}
-          isTrickClearing={isTrickClearing}
+          isTrickClearing={effectiveIsTrickClearing}
           onPlayCard={(card) => handlePlayCard(card, false)}
           onRevealTrumpAndMode={() => triggerRevealTrumpAndMode(mySeatId)}
           onDeclareMarriage={() => triggerDeclareMarriage(mySeatId)}
@@ -2363,6 +2606,7 @@ export function App() {
           jokerRank={revealBannerState.jokerRank}
           seventhCard={revealBannerState.seventhCard}
           revealedBy={revealBannerState.revealedBy}
+          roomConfig={roomConfig}
           onDismiss={() => setRevealBannerState(null)}
         />
       )}
@@ -2377,6 +2621,7 @@ export function App() {
           biddingTeam={marriageBannerState.biddingTeam}
           oldTarget={marriageBannerState.oldTarget}
           newTarget={marriageBannerState.newTarget}
+          roomConfig={roomConfig}
           onDismiss={() => setMarriageBannerState(null)}
         />
       )}
@@ -2385,6 +2630,8 @@ export function App() {
       <RoundEndModal
         isOpen={isRoundEndOpen}
         round={round}
+        myPlayerId={mySeatId}
+        roomConfig={roomConfig}
         onNextRound={handleNextRound}
       />
 
@@ -2393,6 +2640,8 @@ export function App() {
         isOpen={isGameOverOpen}
         winningTeam={winningTeam}
         matchScore={matchScore}
+        myPlayerId={mySeatId}
+        roomConfig={roomConfig}
         onPlayAgain={handleResetMatch}
       />
 
@@ -2425,6 +2674,7 @@ export function App() {
         defaultPlayerName={playerName}
         onHostRoom={handleHostRoom}
         onJoinRoom={handleJoinRoom}
+        onClaimSeat={handleClaimSeat}
         onLeaveRoom={handleLeaveRoom}
         onStartMatch={handleStartMultiplayerMatch}
         connectionStatus={connectionStatus}

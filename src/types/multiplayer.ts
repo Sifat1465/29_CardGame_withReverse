@@ -50,6 +50,7 @@ export type ClientAction =
   | { type: 'REVEAL_TRUMP'; playerId: PlayerId }
   | { type: 'PLAY_CARD'; playerId: PlayerId; card: Card }
   | { type: 'DECLARE_MARRIAGE'; playerId: PlayerId }
+  | { type: 'SKIP_TRICK_DELAY' }
   | { type: 'NEXT_ROUND' }
   | { type: 'RESET_MATCH' };
 

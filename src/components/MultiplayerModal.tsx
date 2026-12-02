@@ -29,6 +29,7 @@ interface MultiplayerModalProps {
   defaultPlayerName?: string;
   onHostRoom: (playerName: string) => void;
   onJoinRoom: (roomCode: string, playerName: string, preferredSeat: PlayerId) => void;
+  onClaimSeat?: (seatId: PlayerId) => void;
   onLeaveRoom: () => void;
   onStartMatch: () => void;
   connectionStatus: 'IDLE' | 'CONNECTING' | 'CONNECTED' | 'ERROR';
@@ -46,6 +47,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
   defaultPlayerName = 'Player 1',
   onHostRoom,
   onJoinRoom,
+  onClaimSeat,
   onLeaveRoom,
   onStartMatch,
   connectionStatus,
@@ -217,13 +219,19 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                 {seats.map((seat) => {
                   const player = roomConfig.players[seat.id];
                   const isMe = mySeatId === seat.id;
+                  const canSwitchTo = !isHost && !roomConfig.isMatchStarted && !player && seat.id !== 0 && !!onClaimSeat;
 
                   return (
                     <div
                       key={seat.id}
+                      onClick={() => {
+                        if (canSwitchTo) onClaimSeat!(seat.id);
+                      }}
                       className={`p-3 rounded-xl border flex items-center justify-between transition-all ${
                         seat.bg
-                      } ${isMe ? 'ring-2 ring-amber-400 shadow-lg' : ''}`}
+                      } ${isMe ? 'ring-2 ring-amber-400 shadow-lg' : ''} ${
+                        canSwitchTo ? 'cursor-pointer hover:ring-2 hover:ring-emerald-400/60' : ''
+                      }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <div

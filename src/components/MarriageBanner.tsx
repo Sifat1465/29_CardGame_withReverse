@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { PlayerId, Suit, TeamId } from '../types/game';
-import { PLAYER_CONFIGS } from '../logic/rules';
+import { RoomConfig } from '../types/multiplayer';
+import { getPlayerDisplayName } from '../logic/rules';
 import { Crown, X } from 'lucide-react';
 import { CardView } from './CardView';
 
@@ -12,6 +13,7 @@ interface MarriageBannerProps {
   biddingTeam: TeamId;
   oldTarget: number;
   newTarget: number;
+  roomConfig?: RoomConfig | null;
   onDismiss: () => void;
 }
 
@@ -23,6 +25,7 @@ export const MarriageBanner: React.FC<MarriageBannerProps> = ({
   biddingTeam,
   oldTarget,
   newTarget,
+  roomConfig = null,
   onDismiss,
 }) => {
   useEffect(() => {
@@ -36,7 +39,7 @@ export const MarriageBanner: React.FC<MarriageBannerProps> = ({
 
   if (!isOpen) return null;
 
-  const declarer = PLAYER_CONFIGS[declaredBy];
+  const declarerName = getPlayerDisplayName(declaredBy, undefined, roomConfig?.players);
   const isBiddingTeam = declarerTeam === biddingTeam;
 
   return (
@@ -81,7 +84,7 @@ export const MarriageBanner: React.FC<MarriageBannerProps> = ({
 
           <div className="flex flex-col text-right">
             <span className="text-[10px] text-slate-400">
-              Held by <strong>{declarer.name}</strong> ({isBiddingTeam ? 'Bidder Team' : 'Opponent Team'})
+              Held by <strong>{declarerName}</strong> ({isBiddingTeam ? 'Bidder Team' : 'Opponent Team'})
             </span>
             <div className="text-xs sm:text-sm font-black mt-0.5">
               Target: <span className="line-through text-slate-500">{oldTarget}</span> →{' '}

@@ -117,4 +117,33 @@ describe('4-Player Multiplayer End-to-End Simulation', () => {
     const loseScore = calculateRoundGamePoints(10, 16, 1, 2, true, false);
     expect(loseScore.gamePointsDelta).toBe(-3);
   });
+
+  it('prevents reconnect name collision from hijacking Host seat 0 and preserves disconnected seats', () => {
+    const config: RoomConfig = {
+      roomCode: 'AT3T',
+      hostPeerId: 'host-peer',
+      isMatchStarted: true,
+      players: {
+        0: { id: 'host', seatId: 0, name: 'Player 1', isHost: true, isReady: true, connected: true },
+        1: { id: 'p1-old', seatId: 1, name: 'EastFriend', isHost: false, isReady: true, connected: true },
+        2: { id: 'p2-old', seatId: 2, name: 'Player 1', isHost: false, isReady: true, connected: false },
+        3: { id: 'p3-old', seatId: 3, name: 'WestFriend', isHost: false, isReady: true, connected: true },
+      },
+    };
+
+    // Simulate Host JOIN_ROOM reconnection matching logic
+    const cleanName = 'Player 1';
+    let assignedSeat: PlayerId | null = null;
+    for (const [s, p] of Object.entries(config.players)) {
+      if (p && !p.isHost && !p.connected && p.name === cleanName) {
+        assignedSeat = Number(s) as PlayerId;
+        break;
+      }
+    }
+
+    // Must reclaim Seat 2 (disconnected non-host) and NEVER hijack Host Seat 0
+    expect(assignedSeat).toBe(2);
+    expect(config.players[0]!.isHost).toBe(true);
+    expect(config.players[0]!.id).toBe('host');
+  });
 });

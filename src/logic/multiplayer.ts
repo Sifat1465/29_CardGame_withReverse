@@ -116,15 +116,29 @@ export function startHostSession(
     });
 
     conn.on('close', () => {
-      connections.delete(conn.peer);
-      callbacks.onClientDisconnected(conn);
+      if (connections.get(conn.peer) === conn) {
+        connections.delete(conn.peer);
+        callbacks.onClientDisconnected(conn);
+      }
     });
 
     conn.on('error', (err) => {
       console.warn('Connection error with peer:', conn.peer, err);
-      connections.delete(conn.peer);
-      callbacks.onClientDisconnected(conn);
+      if (connections.get(conn.peer) === conn) {
+        connections.delete(conn.peer);
+        callbacks.onClientDisconnected(conn);
+      }
     });
+  });
+
+  peer.on('disconnected', () => {
+    if (!peer.destroyed) {
+      try {
+        peer.reconnect();
+      } catch (e) {
+        console.warn('Host peer reconnect failed:', e);
+      }
+    }
   });
 
   peer.on('error', (err: any) => {
@@ -240,7 +254,7 @@ export function startClientSession(
           conn.close();
         } catch {}
         callbacks.onError(
-          new Error('কানেকশন টাইমআউট হয়েছে! নিশ্চিত করুন হোস্টের রুম খোলা আছে এবং উভয় ডিভাইসে ইন্টারনেট সংযোগ চালু রয়েছে।')
+          new Error('Connection timed out. Make sure the Host room is open and both devices have internet.')
         );
       }
     }, 18000);
@@ -286,7 +300,7 @@ export function startClientSession(
     console.error('Client peer error:', err);
     if (err?.type === 'peer-unavailable') {
       callbacks.onError(
-        new Error(`রুম কোড "${roomCode}" পাওয়া যায়নি! হোস্ট রুম তৈরি করেছে কিনা পরীক্ষা করুন।`)
+        new Error(`Room "${roomCode}" not found. Check the code and make sure the Host created the room.`)
       );
     } else {
       callbacks.onError(err);

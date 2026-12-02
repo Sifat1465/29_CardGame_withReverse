@@ -1,22 +1,33 @@
 import React from 'react';
 import { PlayerId, RoundState, TeamId } from '../types/game';
-import { PLAYER_CONFIGS, calculateRoundGamePoints } from '../logic/rules';
+import { RoomConfig } from '../types/multiplayer';
+import { calculateRoundGamePoints, getPlayerDisplayName } from '../logic/rules';
 import { Award, ArrowRight, CheckCircle2, XCircle, Swords, Flame, Zap, Trophy } from 'lucide-react';
 
 interface RoundEndModalProps {
   isOpen: boolean;
   round: RoundState;
+  myPlayerId?: PlayerId;
+  roomConfig?: RoomConfig | null;
   onNextRound: () => void;
 }
 
 export const RoundEndModal: React.FC<RoundEndModalProps> = ({
   isOpen,
   round,
+  roomConfig = null,
   onNextRound,
 }) => {
   if (!isOpen) return null;
 
-  const bidder = round.highestBidder !== null ? PLAYER_CONFIGS[round.highestBidder] : null;
+  const bidderName =
+    round.highestBidder !== null
+      ? getPlayerDisplayName(round.highestBidder, undefined, roomConfig?.players)
+      : 'Bidder';
+  const p0Name = getPlayerDisplayName(0, undefined, roomConfig?.players).split(' ')[0];
+  const p2Name = getPlayerDisplayName(2, undefined, roomConfig?.players).split(' ')[0];
+  const p1Name = getPlayerDisplayName(1, undefined, roomConfig?.players).split(' ')[0];
+  const p3Name = getPlayerDisplayName(3, undefined, roomConfig?.players).split(' ')[0];
   const isBidderTeam0 = round.biddingTeam === 0;
   const bidderPoints = isBidderTeam0 ? round.roundScore.team0Points : round.roundScore.team1Points;
   const bidderPits = isBidderTeam0 ? round.roundScore.team0Pits : round.roundScore.team1Pits;
@@ -110,7 +121,7 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
             }`}
           >
             <span className="text-[10px] font-bold text-sky-400 uppercase tracking-wider">
-              Team 1 (You &amp; North)
+              Team 1 ({p0Name} &amp; {p2Name})
             </span>
             <span className="text-3xl font-black text-white mt-1">
               {round.roundScore.team0Points}
@@ -132,7 +143,7 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
             }`}
           >
             <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider">
-              Team 2 (East &amp; West)
+              Team 2 ({p1Name} &amp; {p3Name})
             </span>
             <span className="text-3xl font-black text-white mt-1">
               {round.roundScore.team1Points}
@@ -151,7 +162,7 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
           <div className="flex justify-between items-center">
             <span className="text-slate-400">Bidding Team:</span>
             <span className="font-bold text-amber-300">
-              {bidder?.name} ({round.biddingTeam === 0 ? 'Team 1' : 'Team 2'})
+              {bidderName} ({round.biddingTeam === 0 ? 'Team 1' : 'Team 2'})
             </span>
           </div>
           <div className="flex justify-between items-center">

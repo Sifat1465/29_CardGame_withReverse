@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
 import { Card, GameMode, PlayerId, Rank, Suit, TrumpSelectionMode } from '../types/game';
-import { PLAYER_CONFIGS } from '../logic/rules';
+import { RoomConfig } from '../types/multiplayer';
+import { getPlayerDisplayName } from '../logic/rules';
 import { SUIT_DISPLAY } from './TrumpSelectionModal';
 import { CardView } from './CardView';
-import { Sparkles, Eye, Crown, RefreshCcw, Dice5, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 interface ModeRevealBannerProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ interface ModeRevealBannerProps {
   jokerRank?: Rank | null;
   seventhCard?: Card | null;
   revealedBy: PlayerId;
+  roomConfig?: RoomConfig | null;
   onDismiss: () => void;
 }
 
@@ -23,9 +25,9 @@ export const ModeRevealBanner: React.FC<ModeRevealBannerProps> = ({
   gameMode,
   trumpSelectionMode = 'STANDARD',
   indicatorCard,
-  jokerRank,
   seventhCard,
   revealedBy,
+  roomConfig = null,
   onDismiss,
 }) => {
   // Auto-dismiss after 2s so it never freezes or blocks gameplay
@@ -40,7 +42,7 @@ export const ModeRevealBanner: React.FC<ModeRevealBannerProps> = ({
 
   if (!isOpen) return null;
 
-  const revealerName = PLAYER_CONFIGS[revealedBy]?.name || `Player ${revealedBy + 1}`;
+  const revealerName = getPlayerDisplayName(revealedBy, undefined, roomConfig?.players);
   const isJokerMode =
     trumpSelectionMode === 'JOKER' ||
     trumpSelectionMode === 'FORWARD_JOKER' ||

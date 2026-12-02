@@ -134,7 +134,10 @@ export const TableView: React.FC<TableViewProps> = ({
     mode,
     round.jokerRank
   );
-  const liveWinnerInfo = liveStatus.winningPlayerId !== null ? PLAYER_CONFIGS[liveStatus.winningPlayerId] : null;
+  const liveWinnerName =
+    liveStatus.winningPlayerId !== null
+      ? getPlayerDisplayName(liveStatus.winningPlayerId, playerName, roomConfig?.players)
+      : null;
   const liveWinnerTeam = liveStatus.winningPlayerId !== null ? getPlayerTeam(liveStatus.winningPlayerId) : null;
 
   // Cards played in current trick mapped by player
@@ -345,15 +348,28 @@ export const TableView: React.FC<TableViewProps> = ({
                 </div>
               )}
             </div>
+          ) : (round.phase === 'CHOOSE_TRUMP_AND_MODE' || round.phase === 'PICK_SEVENTH_CARD') ? (
+            <div className="flex flex-col items-center justify-center p-3 text-center animate-in fade-in">
+              <div className="px-4 py-2.5 rounded-2xl bg-slate-950/90 border border-amber-400/50 shadow-2xl flex flex-col items-center gap-1">
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  🤫 Secret Trump Phase
+                </span>
+                <span className="text-sm font-black text-white">
+                  {round.highestBidder !== null
+                    ? `${getPlayerDisplayName(round.highestBidder, playerName, roomConfig?.players)} is setting Trump...`
+                    : 'Setting Trump...'}
+                </span>
+              </div>
+            </div>
           ) : (
             <>
               {/* Status Banner when all 4 cards played (Trick clearing pause) - Centered in Arena */}
-              {isTrickClearing && liveWinnerInfo ? (
+              {isTrickClearing && liveWinnerName ? (
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-3.5 py-1.5 rounded-2xl bg-slate-950/95 border-2 border-amber-400 text-amber-300 font-black text-xs shadow-2xl flex items-center gap-2 animate-in zoom-in-95">
                   <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span className="text-white whitespace-nowrap">
                     <strong className={liveWinnerTeam === 0 ? 'text-sky-300' : 'text-rose-300'}>
-                      {liveWinnerInfo.name.split(' ')[0]}
+                      {liveWinnerName.split(' ')[0]}
                     </strong>{' '}
                     won Pit #{round.currentTrick.trickNumber} (+{liveStatus.points} pts)!
                   </span>
@@ -366,13 +382,13 @@ export const TableView: React.FC<TableViewProps> = ({
                     Next <FastForward className="w-2.5 h-2.5" />
                   </button>
                 </div>
-              ) : liveWinnerInfo ? (
+              ) : liveWinnerName ? (
                 /* Live Pit Leader Banner - Positioned neatly inside arena at bottom */
                 <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-amber-400/60 shadow-md flex items-center gap-1.5 animate-in fade-in whitespace-nowrap">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
                   <span className="text-[10px] font-bold text-slate-300">
                     Winning: <strong className={liveWinnerTeam === 0 ? 'text-sky-300' : 'text-rose-300'}>
-                      {liveWinnerInfo.name.split(' ')[0]}
+                      {liveWinnerName.split(' ')[0]}
                     </strong>{' '}
                     ({liveStatus.winningCard?.rank}
                     {liveStatus.winningCard && SUIT_DISPLAY[liveStatus.winningCard.suit].symbol})

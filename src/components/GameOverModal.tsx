@@ -1,13 +1,17 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import { MatchScore, TeamId } from '../types/game';
-import { Trophy, RotateCcw, Award } from 'lucide-react';
+import { MatchScore, PlayerId, TeamId } from '../types/game';
+import { RoomConfig } from '../types/multiplayer';
+import { getPlayerDisplayName, getPlayerTeam } from '../logic/rules';
+import { Trophy, RotateCcw } from 'lucide-react';
 import { sounds } from '../logic/sound';
 
 interface GameOverModalProps {
   isOpen: boolean;
   winningTeam: TeamId | null;
   matchScore: MatchScore;
+  myPlayerId?: PlayerId;
+  roomConfig?: RoomConfig | null;
   onPlayAgain: () => void;
 }
 
@@ -15,6 +19,8 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   isOpen,
   winningTeam,
   matchScore,
+  myPlayerId = 0,
+  roomConfig = null,
   onPlayAgain,
 }) => {
   useEffect(() => {
@@ -30,7 +36,11 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
   if (!isOpen || winningTeam === null) return null;
 
-  const isHumanWinner = winningTeam === 0;
+  const isMyTeamWinner = winningTeam === getPlayerTeam(myPlayerId);
+  const p0Name = getPlayerDisplayName(0, undefined, roomConfig?.players).split(' ')[0];
+  const p2Name = getPlayerDisplayName(2, undefined, roomConfig?.players).split(' ')[0];
+  const p1Name = getPlayerDisplayName(1, undefined, roomConfig?.players).split(' ')[0];
+  const p3Name = getPlayerDisplayName(3, undefined, roomConfig?.players).split(' ')[0];
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
@@ -44,19 +54,19 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             Match Finished!
           </span>
           <h2 className="text-3xl font-black font-serif text-white">
-            {isHumanWinner ? 'VICTORY!' : 'TEAM 2 WINS!'}
+            {isMyTeamWinner ? 'VICTORY!' : `TEAM ${winningTeam + 1} WINS!`}
           </h2>
           <p className="text-sm text-slate-300 mt-1">
-            {isHumanWinner
-              ? 'Congratulations! You and Partner North (Team 1) won the match!'
-              : 'Opponents East & West (Team 2) reached the target game points.'}
+            {isMyTeamWinner
+              ? 'Congratulations! Your team won the match!'
+              : `${winningTeam === 0 ? `${p0Name} & ${p2Name}` : `${p1Name} & ${p3Name}`} reached the target game points.`}
           </p>
         </div>
 
         {/* Final Game Scoreboard */}
         <div className="w-full p-4 rounded-2xl bg-slate-950 border border-slate-800 flex justify-around items-center">
           <div className="flex flex-col items-center">
-            <span className="text-xs font-bold text-sky-400 uppercase">Team 1 (You &amp; P3)</span>
+            <span className="text-xs font-bold text-sky-400 uppercase">Team 1 ({p0Name} &amp; {p2Name})</span>
             <span className="text-3xl font-black text-white mt-1">
               {matchScore.team0GamePoints > 0 ? `+${matchScore.team0GamePoints}` : matchScore.team0GamePoints}
             </span>
@@ -65,7 +75,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           <div className="text-xl font-bold text-slate-600">vs</div>
 
           <div className="flex flex-col items-center">
-            <span className="text-xs font-bold text-rose-400 uppercase">Team 2 (P2 &amp; P4)</span>
+            <span className="text-xs font-bold text-rose-400 uppercase">Team 2 ({p1Name} &amp; {p3Name})</span>
             <span className="text-3xl font-black text-white mt-1">
               {matchScore.team1GamePoints > 0 ? `+${matchScore.team1GamePoints}` : matchScore.team1GamePoints}
             </span>
