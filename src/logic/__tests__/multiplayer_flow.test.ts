@@ -146,4 +146,41 @@ describe('4-Player Multiplayer End-to-End Simulation', () => {
     expect(config.players[0]!.isHost).toBe(true);
     expect(config.players[0]!.id).toBe('host');
   });
+
+  it('enforces Forward mode, skips Single Hand declarer teammate (even if non-bidder), and scores +3 / -3 correctly', () => {
+    // Suppose Seat 0 won bid and chose Reverse Mode, then Seat 1 (EastFriend) declares Single Hand!
+    const highestBidder: PlayerId = 0;
+    const singleHandPlayerId: PlayerId = 1; // Non-bidder declares Single Hand
+    const teammateId = (((singleHandPlayerId + 2) % 4) as PlayerId); // Seat 3 (WestFriend) MUST sit out!
+    expect(teammateId).toBe(3);
+
+    // Next turn order starting from Seat 1 skips Seat 3
+    let next = ((1 + 1) % 4) as PlayerId; // Seat 2 plays
+    if (next === teammateId) next = ((next + 1) % 4) as PlayerId;
+    expect(next).toBe(2);
+
+    next = ((2 + 1) % 4) as PlayerId; // Seat 3 sits out -> skips to Seat 0!
+    if (next === teammateId) next = ((next + 1) % 4) as PlayerId;
+    expect(next).toBe(0);
+    expect(highestBidder).not.toBe(singleHandPlayerId);
+
+    // Single Hand is strictly evaluated in FORWARD mode (J beats 7!)
+    const trickForward = {
+      trickNumber: 1,
+      leadPlayerId: 1 as PlayerId,
+      points: 0,
+      cards: [
+        { playerId: 1 as PlayerId, card: { id: 'spades-J', suit: 'spades' as const, rank: 'J' as const, points: 3 } },
+        { playerId: 2 as PlayerId, card: { id: 'spades-7', suit: 'spades' as const, rank: '7' as const, points: 0 } },
+        { playerId: 0 as PlayerId, card: { id: 'spades-9', suit: 'spades' as const, rank: '9' as const, points: 2 } },
+      ],
+    };
+    const res = evaluateTrick(trickForward, 'hearts', true, 'FORWARD', null);
+    expect(res.winnerPlayerId).toBe(1); // J wins in Forward mode!
+
+    // If singleHandPlayerId wins all 8 tricks -> +3 for their team
+    expect(calculateRoundGamePoints(0, 16, 1, 0, true, true).gamePointsDelta).toBe(3);
+    // If opponents win even 1 trick -> -3 for singleHandPlayerId's team
+    expect(calculateRoundGamePoints(0, 16, 1, 0, true, false).gamePointsDelta).toBe(-3);
+  });
 });

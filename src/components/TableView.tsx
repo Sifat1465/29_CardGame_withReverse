@@ -106,14 +106,16 @@ export const TableView: React.FC<TableViewProps> = ({
     bottomPlayer
   );
 
-  // Can player declare marriage?
+  // Can player declare marriage? (Disabled during Single Hand or while sitting out)
   const canMyDeclareMarriage =
+    !isSingleHand &&
+    !isMySittingOut &&
     trumpRevealed &&
     trumpSuit !== null &&
     !round.marriage?.declared &&
     checkMarriageAvailable(myHand, trumpSuit);
 
-  // Mathematical impossibility check after Trump Reveal
+  // Mathematical impossibility check after Trump Reveal (Not applicable during Single Hand)
   const opponentPoints =
     round.biddingTeam !== null
       ? round.biddingTeam === 0
@@ -121,6 +123,7 @@ export const TableView: React.FC<TableViewProps> = ({
         : round.roundScore.team0Points
       : 0;
   const isTargetImpossible =
+    !isSingleHand &&
     round.trumpRevealed &&
     round.phase === 'TRICK_PLAY' &&
     round.biddingTeam !== null &&
@@ -496,16 +499,17 @@ export const TableView: React.FC<TableViewProps> = ({
         </div>
       </div>
 
-      {/* Single Hand Active Banner Across Table */}
-      {isSingleHand && (
-        <div className="absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] sm:text-xs font-black shadow-lg flex items-center gap-1.5 animate-in fade-in">
-          <Zap className="w-3.5 h-3.5 fill-current text-amber-400 animate-pulse" />
-          <span>Single Hand Challenge: {round.highestBidder !== null ? getPlayerDisplayName(round.highestBidder, playerName, roomConfig?.players) : 'Bidder'} must win all 8 tricks (+3 / -3 pts)</span>
-        </div>
-      )}
-
       {/* BOTTOM: You (Bottom Player) */}
       <div className="relative z-10 w-full flex flex-col items-center gap-1 mt-auto shrink-0 pb-1">
+        {/* Compact Single Hand Active Badge */}
+        {isSingleHand && singleHandPlayer !== null && singleHandPlayer !== undefined && (
+          <div className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] sm:text-xs font-black shadow flex items-center gap-1 animate-in fade-in">
+            <Zap className="w-3 h-3 fill-current text-amber-400 animate-pulse" />
+            <span>
+              Single Hand (Forward): {getPlayerDisplayName(singleHandPlayer, playerName, roomConfig?.players)} (+3 / -3)
+            </span>
+          </div>
+        )}
         {/* Impossible Target Notice Banner */}
         {isTargetImpossible && onOpenConcedeModal && (
           <div className="flex items-center justify-between gap-2 px-3 py-1 rounded-xl bg-rose-950/85 border border-rose-500/60 text-rose-200 text-xs shadow-md animate-in fade-in max-w-sm">
@@ -579,37 +583,6 @@ export const TableView: React.FC<TableViewProps> = ({
             <ArrowUpDown className="w-3 h-3" />
             Sort Hand
           </button>
-
-          {/* Pre-Round Single Hand Activation Button for Bidder */}
-          {round.phase === 'TRICK_PLAY' &&
-            round.currentTrick.trickNumber === 1 &&
-            round.currentTrick.cards.length === 0 &&
-            round.highestBidder === bottomPlayer &&
-            onToggleSingleHand && (
-              !isSingleHand ? (
-                <button
-                  type="button"
-                  onClick={() => onToggleSingleHand(true)}
-                  className="py-1 px-3 rounded-lg bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs shadow-xl border border-yellow-200 animate-pulse flex items-center gap-1 cursor-pointer transition active:scale-95"
-                  title="Challenge Single Hand: Teammate sits out; win all 8 tricks alone (+3 pts / -3 pts)"
-                >
-                  <Zap className="w-3.5 h-3.5 fill-current" />
-                  <span>⚡ Single Hand (+3 / -3)</span>
-                </button>
-              ) : (
-                <div className="flex items-center gap-1 bg-amber-500/20 border border-amber-400/60 rounded-lg px-2.5 py-1 text-xs text-amber-300 font-bold shadow">
-                  <Zap className="w-3.5 h-3.5 fill-current text-amber-400" />
-                  <span>Single Hand Active (+3/-3)</span>
-                  <button
-                    type="button"
-                    onClick={() => onToggleSingleHand(false)}
-                    className="ml-1.5 px-1.5 py-0.2 bg-slate-900 hover:bg-slate-800 rounded text-[10px] text-slate-300 font-semibold border border-slate-700 cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              )
-            )}
         </div>
 
         {/* Sitting Out Banner for Teammate */}
@@ -818,6 +791,15 @@ const PlayerBadge: React.FC<PlayerBadgeProps> = ({
               </span>
             )}
           </>
+        )}
+
+        {isSittingOut && (
+          <span
+            className="px-1 py-0.2 bg-purple-500/25 border border-purple-400/50 text-purple-200 text-[6.5px] sm:text-[7px] font-black rounded"
+            title="Sitting out this round (Single Hand)"
+          >
+            OUT
+          </span>
         )}
 
         {!biddingPhase && isBidder && (

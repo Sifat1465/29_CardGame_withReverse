@@ -835,17 +835,37 @@ export function App() {
           roomConfig?.players[playerId]?.name || PLAYER_CONFIGS[playerId].name;
 
         if (declare) {
-          // Player declared Single Hand! Partner sits out.
+          // Player declared Single Hand! Partner sits out and play is strictly FORWARD mode.
           const teammateId = ((playerId + 2) % 4) as PlayerId;
           let firstLeader = ((prev.dealerId + 1) % 4) as PlayerId;
           if (firstLeader === teammateId) {
             firstLeader = ((firstLeader + 1) % 4) as PlayerId;
           }
 
+          const nextSelectionMode =
+            prev.trumpSelectionMode === 'REVERSE_MODE'
+              ? 'FORWARD_STANDARD'
+              : prev.trumpSelectionMode === 'REVERSE_JOKER'
+              ? 'FORWARD_JOKER'
+              : prev.trumpSelectionMode;
+
+          const nextIndicatorCard =
+            prev.trumpSelectionMode === 'REVERSE_MODE' && prev.trumpSuit
+              ? {
+                  id: `trump-${prev.trumpSuit}-3`,
+                  suit: prev.trumpSuit,
+                  rank: '3' as Rank,
+                  points: 0,
+                }
+              : prev.indicatorCard;
+
           return {
             ...prev,
             isSingleHand: true,
             singleHandPlayerId: playerId,
+            gameMode: 'FORWARD',
+            trumpSelectionMode: nextSelectionMode,
+            indicatorCard: nextIndicatorCard,
             phase: 'TRICK_PLAY',
             currentTurn: firstLeader,
             currentTrick: {
@@ -856,7 +876,7 @@ export function App() {
             },
             logs: [
               ...prev.logs,
-              `⚡ SINGLE HAND: ${playerName} plays alone! Partner sits out. Must win all 8 tricks (+3 / -3 pts)!`,
+              `⚡ SINGLE HAND: ${playerName} plays alone in Forward Mode! Partner sits out. Must win all 8 tricks (+3 / -3 pts)!`,
             ],
           };
         }
@@ -1232,11 +1252,11 @@ export function App() {
         newLogs.push(`👑 Supreme Joker: ${prev.jokerRank} of ${effectiveTrump.toUpperCase()}!`);
       }
 
-      // Check Marriage Rule immediately upon Trump reveal (only if trumpSuit exists)!
+      // Check Marriage Rule immediately upon Trump reveal (skipped in Single Hand)
       let newTarget = prev.effectiveTarget;
       let newMarriageState = prev.marriage;
 
-      if (effectiveTrump) {
+      if (effectiveTrump && !prev.isSingleHand) {
         const marriageCheck = findMarriageHolder(prev.hands, effectiveTrump);
         if (marriageCheck.available && marriageCheck.playerId !== null) {
           const declarerId = marriageCheck.playerId;
@@ -1357,10 +1377,14 @@ export function App() {
       if (newTricks.length === 8) {
         sounds.playTrickWon();
 
+        const singleHandPlayerId = prev.singleHandPlayerId ?? prev.highestBidder ?? 0;
+        const singleHandTeam = getPlayerTeam(singleHandPlayerId);
         const isBidderTeam0 = prev.biddingTeam === 0;
         const bidderPoints = isBidderTeam0 ? updatedTeam0Points : updatedTeam1Points;
         const bidderPits = isBidderTeam0 ? updatedTeam0Pits : updatedTeam1Pits;
-        const singleHandWon = prev.isSingleHand ? bidderPits === 8 : undefined;
+        const singleHandWon = prev.isSingleHand
+          ? newTricks.every((t) => t.winnerPlayerId === singleHandPlayerId)
+          : undefined;
 
         const roundResult = calculateRoundGamePoints(
           bidderPoints,
@@ -1372,7 +1396,7 @@ export function App() {
         );
 
         const scoringTeam = prev.isSingleHand
-          ? PLAYER_CONFIGS[prev.singleHandPlayerId ?? prev.highestBidder ?? 0].team
+          ? singleHandTeam
           : (prev.biddingTeam ?? 0);
 
         const nextMatchScore: MatchScore = {
@@ -1393,9 +1417,10 @@ export function App() {
           nextMatchScore.team1GamePoints
         );
 
+        const actorId = prev.isSingleHand ? singleHandPlayerId : (prev.highestBidder ?? 0);
         const bidderName =
-          cfgPlayers?.[prev.highestBidder ?? 0]?.name ||
-          PLAYER_CONFIGS[prev.highestBidder ?? 0].name;
+          cfgPlayers?.[actorId]?.name ||
+          PLAYER_CONFIGS[actorId].name;
 
         let bonusLog = '';
         if (prev.isSingleHand) {
@@ -1491,10 +1516,11 @@ export function App() {
         }
       }
 
-      // Check if target is now mathematically impossible after Trump Reveal
+      // Check if target is now mathematically impossible after Trump Reveal (not applicable in Single Hand)
       const opponentPoints =
         prev.biddingTeam === 0 ? updatedTeam1Points : updatedTeam0Points;
       const isTargetImpossible =
+        !prev.isSingleHand &&
         prev.trumpRevealed &&
         prev.biddingTeam !== null &&
         28 - opponentPoints < prev.effectiveTarget;
@@ -1744,7 +1770,8 @@ export function App() {
 
         let nextPlayer = ((playerId + 1) % 4) as PlayerId;
         if (prev.isSingleHand) {
-          const teammateId = ((prev.highestBidder! + 2) % 4) as PlayerId;
+          const soloPlayer = prev.singleHandPlayerId ?? prev.highestBidder!;
+          const teammateId = ((soloPlayer + 2) % 4) as PlayerId;
           if (nextPlayer === teammateId) {
             nextPlayer = ((nextPlayer + 1) % 4) as PlayerId;
           }
@@ -1805,6 +1832,7 @@ export function App() {
       const playDecision = getAICardPlay(botId, round);
 
       if (
+        !round.isSingleHand &&
         round.trumpRevealed &&
         round.trumpSuit &&
         !round.marriage?.declared &&

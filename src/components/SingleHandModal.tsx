@@ -96,10 +96,10 @@ export const SingleHandModal: React.FC<SingleHandModalProps> = ({
         <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-950/90 border border-slate-800 text-xs flex flex-col gap-1 text-slate-300">
           <div className="flex items-center gap-2 text-slate-200 font-bold">
             <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span>Solo 8-Trick Challenge (+3 / -3 pts)</span>
+            <span>Solo 8-Trick Forward Challenge (+3 / -3)</span>
           </div>
           <p className="text-[11px] text-slate-400 pl-5 leading-snug">
-            Partner sits out. Win all 8 tricks alone for <strong className="text-emerald-400">+3 pts</strong>, or lose <strong className="text-rose-400">-3 pts</strong> if you miss 1 trick.
+            Played in <strong className="text-sky-300">Forward Mode</strong> (J &gt; 9 &gt; A &gt; 10...). Your partner sits out. Win all 8 tricks for <strong className="text-emerald-400">+3 pts</strong>, or lose <strong className="text-rose-400">-3 pts</strong> if opponents take even 1 trick.
           </p>
         </div>
 

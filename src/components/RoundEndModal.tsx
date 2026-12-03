@@ -1,7 +1,7 @@
 import React from 'react';
 import { PlayerId, RoundState, TeamId } from '../types/game';
 import { RoomConfig } from '../types/multiplayer';
-import { calculateRoundGamePoints, getPlayerDisplayName } from '../logic/rules';
+import { calculateRoundGamePoints, getPlayerDisplayName, getPlayerTeam } from '../logic/rules';
 import { Award, ArrowRight, CheckCircle2, XCircle, Swords, Flame, Zap, Trophy } from 'lucide-react';
 
 interface RoundEndModalProps {
@@ -34,14 +34,23 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
   const target = round.effectiveTarget;
   const multiplier = round.doubling.multiplier;
 
+  const singleHandPlayerId = round.singleHandPlayerId ?? round.highestBidder ?? 0;
+  const singleHandName = getPlayerDisplayName(singleHandPlayerId, undefined, roomConfig?.players);
+  const singleHandTeam = getPlayerTeam(singleHandPlayerId);
+  const singleHandWon = round.isSingleHand
+    ? round.tricks.length === 8 && round.tricks.every((t) => t.winnerPlayerId === singleHandPlayerId)
+    : undefined;
+
   const roundResult = calculateRoundGamePoints(
     bidderPoints,
     target,
     multiplier,
     bidderPits,
     round.isSingleHand,
-    round.isSingleHand ? bidderPits === 8 : undefined
+    singleHandWon
   );
+
+  const scoringTeam = round.isSingleHand ? singleHandTeam : (round.biddingTeam ?? 0);
 
   const targetMet = roundResult.bidderWon;
   const delta = roundResult.gamePointsDelta;
@@ -160,9 +169,13 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
         {/* Outcome details */}
         <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 text-xs flex flex-col gap-1.5">
           <div className="flex justify-between items-center">
-            <span className="text-slate-400">Bidding Team:</span>
+            <span className="text-slate-400">
+              {round.isSingleHand ? 'Single Hand Player:' : 'Bidding Team:'}
+            </span>
             <span className="font-bold text-amber-300">
-              {bidderName} ({round.biddingTeam === 0 ? 'Team 1' : 'Team 2'})
+              {round.isSingleHand
+                ? `${singleHandName} (Team ${singleHandTeam + 1})`
+                : `${bidderName} (${round.biddingTeam === 0 ? 'Team 1' : 'Team 2'})`}
             </span>
           </div>
           <div className="flex justify-between items-center">
@@ -192,18 +205,10 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
             <span className="text-slate-300 font-bold">Game Points Delta:</span>
             <span
               className={`text-sm font-black ${
-                (round.biddingTeam === 0 && targetMet) || (round.biddingTeam === 1 && !targetMet)
-                  ? 'text-emerald-400'
-                  : 'text-rose-400'
+                targetMet ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {round.biddingTeam === 0
-                ? targetMet
-                  ? `+${delta} for Team 1`
-                  : `${delta} for Team 1`
-                : targetMet
-                ? `+${delta} for Team 2`
-                : `${delta} for Team 2`}
+              {targetMet ? `+${delta}` : delta} for Team {scoringTeam + 1}
             </span>
           </div>
         </div>
